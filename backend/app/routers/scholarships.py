@@ -10,7 +10,12 @@ from app.core.deps import get_current_user, get_db
 from app.models import Profile, Scholarship, User
 from app.schemas.profile import MatchRequest, ProfileUpdate
 from app.services.entitlements import is_pro
-from app.services.matching import final_tier_cap, match_scholarships, result_facets
+from app.services.matching import (
+    fallback_message,
+    final_tier_cap,
+    match_scholarships_with_fallback,
+    result_facets,
+)
 from app.services.settings import free_result_limit, pro_result_limit
 
 router = APIRouter(prefix="/api/scholarships", tags=["scholarships"])
@@ -267,7 +272,12 @@ def match(payload: MatchRequest, db: Session = Depends(get_db), user: User = Dep
             "message": "Complete your study level and IELTS preference to see matches.",
         }
     candidates = db.scalars(select(Scholarship).where(Scholarship.is_active.is_(True))).all()
-    matches = match_scholarships(list(candidates), profile)
+    matches, relaxed = match_scholarships_with_fallback(list(candidates), profile)
+    fallback = {
+        "applied": True,
+        "relaxed": relaxed,
+        "message": fallback_message(relaxed),
+    } if relaxed else None
     facets = result_facets(matches)
     matches = _filter_matches(matches, payload)
     matches = _sort_matches(matches, payload.sort)
@@ -284,11 +294,13 @@ def match(payload: MatchRequest, db: Session = Depends(get_db), user: User = Dep
         "gpa_missing": profile["gpa_4_equivalent"] is None and profile["gpa_value"] is None,
         "final_tier_cap": final_tier_cap(profile),
     }
+    if fallback:
+        response["fallback"] = fallback
     if total == 0:
         response["message"] = (
             "No scholarships match this profile yet. Try widening your country/field choices "
             "or updating your IELTS and GPA details."
-            if not facets
+            if not any(facets.values())
             else "No scholarships match the current filters. Clear the filters to see all eligible results."
         )
     return response

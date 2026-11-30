@@ -91,3 +91,12 @@
   - `DEPLOY_CHECKLIST.md` status remains **NOT READY for public production**: real domain/TLS, platform secrets, Stripe/Google/SMTP/AI smoke tests, Redis-backed rate limiting, Sentry/observability, backup/restore drill, Postgres CI job, Playwright/Lighthouse, audits, legal/support/on-call, staff MFA enforcement, and explicit launch approval are still open.
   - Pre-existing unrelated working-tree changes (`.gitignore`, `README.md`, deleted PDFs, `frontend/Dockerfile`, `docs/materials/`, etc.) were left untouched; no commit was made.
 - Next: user dashboard work can start from this saved state.
+
+## 2026-11-30
+
+- Step 26  -  Fixed empty scholarship shortlists for legacy profile values and over-strict destination/field combinations.
+  - `backend/app/services/matching.py` now normalizes common degree names, maps legacy country/field names to catalog labels, ignores saved values that no longer exist, and exposes a fallback wrapper that relaxes only destination/field preferences. IELTS, GPA, level, and active-status gates are unchanged.
+  - `backend/app/routers/scholarships.py` returns `fallback` metadata and no longer reports "Clear the filters" when the profile itself has no eligible scholarships.
+  - `frontend/src/app/(student)/scholarships/page.tsx` renders a fallback notice with an "Edit preferences" link.
+  - Added unit and API regression tests for legacy countries, legacy fields, no-IELTS destination fallback, and field fallback without weakening tier caps.
+  - Validation: `python -m pytest -q` 141 passed, `python -m ruff check app` clean, `npm run lint` clean, and `npm run build` passed.

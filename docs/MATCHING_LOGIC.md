@@ -8,7 +8,11 @@ Scholarship IELTS tiers: `0` = no IELTS, `1` = 6+, `2` = 7+, `3` = 8+. Student I
 
 ## Filters and ranking
 
-Require active status, target level, and `ielts_tier <= final_cap`. Apply host-country filters only when selected. For selected study fields, include scholarships tagged `General / Any Field of Study`. Origin country, funding preference, and nice-to-haves are stored only. Rank by Pakistani selection ratio descending, then nearest deadline, then funding score. Selection rates are labeled estimates, never guaranteed personal probabilities.
+Require active status, target level, and `ielts_tier <= final_cap`. Apply host-country filters only when selected. Study-field matching includes scholarships tagged `General / Any Field of Study`. Legacy profile values are normalized before filtering: common degree, country, and field aliases map to catalog labels, and saved values that no longer exist in the catalog are ignored instead of producing an empty shortlist. Origin country, funding preference, and nice-to-haves are stored only. Rank by Pakistani selection ratio descending, then nearest deadline, then funding score. Selection rates are labeled estimates, never guaranteed personal probabilities.
+
+## Empty-result fallback
+
+If a strict profile returns no scholarships, the matcher relaxes only destination and field preferences, in that order, then both together. Level, IELTS, and GPA gates are never relaxed. The API returns those results with a `fallback` object (`applied`, `relaxed`, `message`) so the UI can explain that preferences were widened. If no scholarship survives the hard gates, the response keeps the profile-level empty message instead of blaming filters.
 
 ## Configuration
 

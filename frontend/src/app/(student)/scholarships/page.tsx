@@ -48,6 +48,11 @@ type Results = {
   gpa_missing?: boolean;
   final_tier_cap?: number;
   facets?: Facets;
+  fallback?: {
+    applied: boolean;
+    relaxed: string[];
+    message: string;
+  };
   message?: string;
 };
 
@@ -220,6 +225,16 @@ export default function ScholarshipsPage() {
           <span>Add your academic score for sharper, more accurate matches.</span>
           <Link href="/onboarding">
             Add score <ArrowRight size={14} />
+          </Link>
+        </div>
+      )}
+
+      {results?.fallback && (
+        <div className="notice-strip matches-notice">
+          <Compass size={16} />
+          <span>{results.fallback.message}</span>
+          <Link href="/onboarding">
+            Edit preferences <ArrowRight size={14} />
           </Link>
         </div>
       )}

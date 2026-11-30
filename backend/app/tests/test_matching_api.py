@@ -48,6 +48,48 @@ def client():
                 )
             )
         session.commit()
+        session.add(
+            Scholarship(
+                scholarship_id="US-0",
+                title="US Social Science Award",
+                level="Master",
+                university_name="Example University",
+                scholarship_type="Fully Funded",
+                host_country="United States",
+                ielts_required=False,
+                ielts_band=None,
+                ielts_tier=0,
+                fields_list=["Social Sciences"],
+                docs_list=[],
+                deadline_kind="unspecified",
+                selection_ratio_percent=8,
+                is_active=True,
+                search_text="us social science award",
+                source_data={"total_funding_score": "4"},
+            )
+        )
+        session.commit()
+        session.add(
+            Scholarship(
+                scholarship_id="JP-2",
+                title="Japan Social Science Award",
+                level="Master",
+                university_name="Example University",
+                scholarship_type="Fully Funded",
+                host_country="Japan",
+                ielts_required=True,
+                ielts_band="6+",
+                ielts_tier=2,
+                fields_list=["Social Sciences"],
+                docs_list=[],
+                deadline_kind="unspecified",
+                selection_ratio_percent=6,
+                is_active=True,
+                search_text="japan social science award",
+                source_data={"total_funding_score": "4"},
+            )
+        )
+        session.commit()
     with TestClient(app) as test_client:
         apply_csrf(test_client)
         yield test_client
@@ -115,6 +157,99 @@ def test_matching_accepts_masters_alias_and_explains_empty_filters(client: TestC
     assert filtered.status_code == 200
     assert filtered.json()["total"] == 0
     assert "Clear the filters" in filtered.json()["message"]
+
+
+def test_legacy_saved_destination_does_not_empty_matches(client: TestClient) -> None:
+    client.post(
+        "/api/auth/register",
+        json={"email": "legacy-country@example.com", "password": "test-password-123", "full_name": "Legacy Country"},
+    )
+    saved = client.put(
+        "/api/onboarding/step",
+        json={
+            "origin_country": "Pakistan",
+            "target_level": "Master",
+            "host_countries": ["Korea, Republic of"],
+            "fields_of_study": ["Engineering & Technology"],
+            "ielts_status": "taking_8",
+            "gpa_scale": "4.0",
+            "gpa_value": 3.4,
+            "funding_preference": "with_stipend",
+            "onboarding_step": 7,
+        },
+    )
+    assert saved.status_code == 200
+
+    response = client.post("/api/scholarships/match", json={"page": 1, "page_size": 10})
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["total"] == 3
+    assert "message" not in payload
+    assert "fallback" not in payload
+
+
+def test_fallback_relaxes_destination_without_changing_ielts_gate(client: TestClient) -> None:
+    client.post(
+        "/api/auth/register",
+        json={
+            "email": "fallback-country@example.com",
+            "password": "test-password-123",
+            "full_name": "Fallback Country",
+        },
+    )
+    saved = client.put(
+        "/api/onboarding/step",
+        json={
+            "origin_country": "Pakistan",
+            "target_level": "Master",
+            "host_countries": ["Japan"],
+            "fields_of_study": [],
+            "ielts_status": "not_taking",
+            "gpa_scale": "4.0",
+            "gpa_value": 3.9,
+            "funding_preference": "any",
+            "onboarding_step": 7,
+        },
+    )
+    assert saved.status_code == 200
+
+    response = client.post("/api/scholarships/match", json={"page": 1, "page_size": 10})
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["total"] == 2
+    assert {item["ielts_tier"] for item in payload["items"]} == {0}
+    assert payload["fallback"]["applied"] is True
+    assert payload["fallback"]["relaxed"] == ["destination"]
+    assert "destinations" in payload["fallback"]["message"]
+
+
+def test_fallback_relaxes_field_before_destination(client: TestClient) -> None:
+    client.post(
+        "/api/auth/register",
+        json={"email": "fallback-field@example.com", "password": "test-password-123", "full_name": "Fallback Field"},
+    )
+    saved = client.put(
+        "/api/onboarding/step",
+        json={
+            "origin_country": "Pakistan",
+            "target_level": "Master",
+            "host_countries": ["Germany"],
+            "fields_of_study": ["Social Sciences"],
+            "ielts_status": "taking_7",
+            "gpa_scale": "4.0",
+            "gpa_value": 3.9,
+            "funding_preference": "any",
+            "onboarding_step": 7,
+        },
+    )
+    assert saved.status_code == 200
+
+    response = client.post("/api/scholarships/match", json={"page": 1, "page_size": 10})
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["total"] == 3
+    assert payload["fallback"]["relaxed"] == ["field"]
+    assert "fields" in payload["fallback"]["message"]
 
 
 def test_gpa_convert_tool_returns_percentage_and_equivalent(client: TestClient) -> None:

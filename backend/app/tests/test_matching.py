@@ -8,6 +8,7 @@ from app.services.matching import (
     canonical_level,
     final_tier_cap,
     match_scholarships,
+    match_scholarships_with_fallback,
     profile_g4,
 )
 
@@ -102,6 +103,70 @@ def test_empty_host_country_list_matches_every_destination():
 def test_specific_field_also_matches_general_field_rows():
     matched = match_scholarships(catalog(), profile(fields_of_study=["Engineering & Technology"]))
     assert any(item.fields_list == [GENERAL_FIELD] for item in matched)
+
+
+def test_unknown_saved_destination_does_not_empty_results():
+    matched = match_scholarships(
+        catalog(),
+        profile(host_countries=["Russian Federation"], fields_of_study=["Engineering & Technology"]),
+    )
+    assert len(matched) == 8
+
+
+def test_legacy_country_name_maps_to_catalog_name():
+    item = SimpleNamespace(
+        scholarship_id="KR-1",
+        level="Master",
+        host_country="South Korea",
+        ielts_tier=0,
+        fields_list=[GENERAL_FIELD],
+        is_active=True,
+        selection_ratio_percent=10,
+        deadline_date=date(2027, 1, 1),
+        scholarship_type="Fully Funded",
+        source_data={"total_funding_score": 5},
+    )
+    matched = match_scholarships([item], profile(host_countries=["Korea, Republic of"]))
+    assert [row.scholarship_id for row in matched] == ["KR-1"]
+
+
+def test_legacy_field_name_maps_to_catalog_field():
+    matched = match_scholarships(catalog(), profile(fields_of_study=["Engineering"]))
+    assert len(matched) == 8
+    assert any(item.host_country == "Germany" for item in matched)
+
+
+def test_fallback_relaxes_destination_when_country_has_no_eligible_tier():
+    germany = SimpleNamespace(
+        scholarship_id="DE-0",
+        level="Master",
+        host_country="Germany",
+        ielts_tier=0,
+        fields_list=[GENERAL_FIELD],
+        is_active=True,
+        selection_ratio_percent=10,
+        deadline_date=date(2027, 1, 1),
+        scholarship_type="Fully Funded",
+        source_data={"total_funding_score": 5},
+    )
+    canada = SimpleNamespace(
+        scholarship_id="CA-2",
+        level="Master",
+        host_country="Canada",
+        ielts_tier=2,
+        fields_list=[GENERAL_FIELD],
+        is_active=True,
+        selection_ratio_percent=10,
+        deadline_date=date(2027, 1, 1),
+        scholarship_type="Fully Funded",
+        source_data={"total_funding_score": 5},
+    )
+    matched, relaxed = match_scholarships_with_fallback(
+        [germany, canada],
+        profile(ielts_status="not_taking", host_countries=["Canada"]),
+    )
+    assert [item.scholarship_id for item in matched] == ["DE-0"]
+    assert relaxed == ["destination"]
 
 
 @pytest.mark.parametrize(
