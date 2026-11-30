@@ -49,6 +49,9 @@ seed-admin:
 seed-consultant:
 	docker compose exec -T backend python -m scripts.create_consultant --email $(EMAIL) --password $(PASSWORD) --name "$(NAME)"
 
+reset-admin-password:
+	docker compose exec backend python -m scripts.reset_user_password
+
 test: test-backend test-frontend
 
 test-backend:
