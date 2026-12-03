@@ -290,6 +290,33 @@ def test_user_list_filters_counts_and_detail(client: TestClient) -> None:
     assert missing.json()["code"] == "USER_NOT_FOUND"
 
 
+def test_admin_can_delete_user_and_self_delete_is_blocked(client: TestClient) -> None:
+    registered = client.post(
+        "/api/auth/register",
+        json={"email": "delete-me@example.com", "password": "test-password-123", "full_name": "Delete Me"},
+    )
+    assert registered.status_code == 201
+    login = client.post("/api/auth/admin/login", json={"email": "admin@example.com", "password": "admin-password-123"})
+    assert login.status_code == 200
+
+    listed = client.get("/api/admin/users?q=delete-me@example.com")
+    assert listed.status_code == 200
+    target = next(item for item in listed.json()["items"] if item["email"] == "delete-me@example.com")
+
+    deleted = client.delete(f"/api/admin/users/{target['id']}")
+    assert deleted.status_code == 200
+    assert deleted.json() == {"deleted": target["id"], "email": "delete-me@example.com"}
+    assert client.get(f"/api/admin/users/{target['id']}").status_code == 404
+
+    self_delete = client.delete("/api/admin/users/1")
+    assert self_delete.status_code == 400
+    assert self_delete.json()["code"] == "SELF_LOCKOUT"
+
+    missing = client.delete("/api/admin/users/99999")
+    assert missing.status_code == 404
+    assert missing.json()["code"] == "USER_NOT_FOUND"
+
+
 def test_user_sessions_and_onboarding_endpoints(client: TestClient) -> None:
     client.post("/api/auth/admin/login", json={"email": "admin@example.com", "password": "admin-password-123"})
     sessions = client.get("/api/admin/users/1/sessions")

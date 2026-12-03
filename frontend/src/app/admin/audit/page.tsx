@@ -11,6 +11,7 @@ const ACTIONS = [
   "auth.admin_login",
   "auth.admin_login_failed",
   "user.update",
+  "user.delete",
   "user.revoke_sessions",
   "user.reset_onboarding",
   "scholarship.create",

@@ -292,6 +292,9 @@ export const adminApi = {
   updateUser: (id: number, body: Partial<AdminUser>) =>
     apiFetch<AdminUser>(`/api/admin/users/${id}`, { method: "PATCH", body: JSON.stringify(body) }),
 
+  deleteUser: (id: number) =>
+    apiFetch<{ deleted: number; email: string }>(`/api/admin/users/${id}`, { method: "DELETE" }),
+
   getUserSessions: (id: number) => apiFetch<AdminSession[]>(`/api/admin/users/${id}/sessions`),
 
   getUserOnboarding: (id: number) =>

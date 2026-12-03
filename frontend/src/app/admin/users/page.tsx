@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { RefreshCcw, Search, ShieldCheck, Trash } from "lucide-react";
+import { RefreshCcw, Search, ShieldCheck, Trash, Trash2 } from "lucide-react";
 import { PageHeader } from "@/admin/components/PageHeader";
 import { Drawer } from "@/admin/components/Drawer";
 import { ConfirmDialog } from "@/admin/components/ConfirmDialog";
@@ -33,7 +33,8 @@ export default function AdminUsersPage() {
   const [plan, setPlan] = useState("");
   const [loading, setLoading] = useState(false);
   const [detail, setDetail] = useState<AdminUser | null>(null);
-  const [confirmAction, setConfirmAction] = useState<"revoke" | "reset" | null>(null);
+  const [confirmAction, setConfirmAction] = useState<"revoke" | "reset" | "delete" | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<AdminUser | null>(null);
   const [busy, setBusy] = useState("");
   const [toast, setToast] = useState("");
   const [error, setError] = useState("");
@@ -125,6 +126,27 @@ useEffect(() => {
     }
   }
 
+  async function deleteAccount() {
+    if (!deleteTarget) return;
+    setBusy("delete");
+    setError("");
+    try {
+      const result = await adminApi.deleteUser(deleteTarget.id);
+      const nextPage = users.length === 1 && page > 1 ? page - 1 : page;
+      setUsers((current) => current.filter((item) => item.id !== deleteTarget.id));
+      setTotal((current) => Math.max(0, current - 1));
+      if (detail?.id === deleteTarget.id) setDetail(null);
+      setToast(`Deleted ${result.email}.`);
+      setConfirmAction(null);
+      setDeleteTarget(null);
+      await load(nextPage);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Could not delete account.");
+    } finally {
+      setBusy("");
+    }
+  }
+
   const columns: Column<AdminUser>[] = [
     {
       key: "account",
@@ -179,6 +201,25 @@ useEffect(() => {
           <strong>{new Date(user.created_at).toLocaleDateString()}</strong>
           <small>{user.last_login_at ? `seen ${new Date(user.last_login_at).toLocaleDateString()}` : "never logged in"}</small>
         </>
+      ),
+    },
+    {
+      key: "actions",
+      label: "",
+      header: "admin-th-end",
+      render: (user) => (
+        <span className="admin-row-actions">
+          <button
+            className="admin-btn danger"
+            title={`Delete ${user.email}`}
+            onClick={() => {
+              setDeleteTarget(user);
+              setConfirmAction("delete");
+            }}
+          >
+            <Trash2 size={13} />
+          </button>
+        </span>
       ),
     },
   ];
@@ -346,23 +387,54 @@ useEffect(() => {
                 <Trash size={14} /> Revoke all sessions
               </button>
             </section>
+
+            <section className="admin-box">
+              <h3>Danger zone</h3>
+              <p className="admin-thumb">Permanently delete this account and its student data.</p>
+              <button
+                className="admin-btn danger"
+                onClick={() => {
+                  setDeleteTarget(detail);
+                  setConfirmAction("delete");
+                }}
+              >
+                <Trash2 size={14} /> Delete account
+              </button>
+            </section>
           </div>
         )}
       </Drawer>
 
       <ConfirmDialog
         open={confirmAction !== null}
-        title={confirmAction === "revoke" ? "Revoke all sessions" : "Reset onboarding"}
-        message={
-          confirmAction === "revoke"
-            ? "This logs the user out of every device and invalidates all refresh tokens."
-            : "This returns the student to the first onboarding step."
+        title={
+          confirmAction === "delete"
+            ? "Delete account"
+            : confirmAction === "revoke"
+              ? "Revoke all sessions"
+              : "Reset onboarding"
         }
-        danger={confirmAction === "revoke"}
-        confirmLabel={confirmAction === "revoke" ? "Revoke" : "Reset"}
+        message={
+          confirmAction === "delete"
+            ? `Permanently delete ${deleteTarget?.email ?? "this account"}? This removes their sessions, saved scholarships, applications, documents, notifications, and chat history. This cannot be undone.`
+            : confirmAction === "revoke"
+              ? "This logs the user out of every device and invalidates all refresh tokens."
+              : "This returns the student to the first onboarding step."
+        }
+        danger={confirmAction === "revoke" || confirmAction === "delete"}
+        confirmLabel={confirmAction === "delete" ? "Delete" : confirmAction === "revoke" ? "Revoke" : "Reset"}
         busy={busy !== ""}
-        onConfirm={() => void runAction()}
-        onCancel={() => setConfirmAction(null)}
+        onConfirm={() => {
+          if (confirmAction === "delete") {
+            void deleteAccount();
+          } else {
+            void runAction();
+          }
+        }}
+        onCancel={() => {
+          setConfirmAction(null);
+          setDeleteTarget(null);
+        }}
       />
     </div>
   );

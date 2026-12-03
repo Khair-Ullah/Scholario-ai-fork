@@ -1,9 +1,10 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Plus, RefreshCcw, Send, ShieldCheck } from "lucide-react";
+import { Plus, RefreshCcw, Send, ShieldCheck, Trash2 } from "lucide-react";
 import { PageHeader } from "@/admin/components/PageHeader";
 import { Drawer } from "@/admin/components/Drawer";
+import { ConfirmDialog } from "@/admin/components/ConfirmDialog";
 import { Toast } from "@/admin/components/Toast";
 import { DataTable, type Column } from "@/admin/components/DataTable";
 import { adminApi, type AdminConsultant } from "@/admin/api";
@@ -19,6 +20,7 @@ export default function AdminConsultantsPage() {
   const [toast, setToast] = useState("");
   const [creating, setCreating] = useState(false);
   const [warnTarget, setWarnTarget] = useState<AdminConsultant | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<AdminConsultant | null>(null);
   const [busy, setBusy] = useState(false);
 
   const [form, setForm] = useState({ email: "", full_name: "", password: "" });
@@ -119,6 +121,25 @@ export default function AdminConsultantsPage() {
     }
   }
 
+  async function deleteConsultant() {
+    if (!deleteTarget) return;
+    setBusy(true);
+    setError("");
+    try {
+      const result = await adminApi.deleteUser(deleteTarget.id);
+      const nextPage = consultants.length === 1 && page > 1 ? page - 1 : page;
+      setConsultants((current) => current.filter((item) => item.id !== deleteTarget.id));
+      setTotal((current) => Math.max(0, current - 1));
+      setToast(`Deleted ${result.email}.`);
+      setDeleteTarget(null);
+      await load(nextPage);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Could not delete consultant.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   const columns: Column<AdminConsultant>[] = [
     {
       key: "consultant",
@@ -171,6 +192,13 @@ export default function AdminConsultantsPage() {
           </button>
           <button className="admin-outline" onClick={() => void reset2fa(c)}>
             <RefreshCcw size={13} /> Reset 2FA
+          </button>
+          <button
+            className="admin-btn danger"
+            title={`Delete ${c.email}`}
+            onClick={() => setDeleteTarget(c)}
+          >
+            <Trash2 size={13} />
           </button>
         </span>
       ),
@@ -309,6 +337,17 @@ export default function AdminConsultantsPage() {
           </button>
         </form>
       </Drawer>
+
+      <ConfirmDialog
+        open={deleteTarget !== null}
+        title="Delete consultant"
+        message={`Permanently delete ${deleteTarget?.email ?? "this consultant"}? Their warnings and sessions are removed, and scholarships they own are kept but detached. This cannot be undone.`}
+        danger
+        confirmLabel="Delete"
+        busy={busy}
+        onConfirm={() => void deleteConsultant()}
+        onCancel={() => setDeleteTarget(null)}
+      />
     </div>
   );
 }

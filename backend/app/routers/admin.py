@@ -894,6 +894,51 @@ def update_user(
     }
 
 
+@router.delete("/users/{user_id}")
+def delete_user(
+    user_id: int,
+    request: Request,
+    db: Session = Depends(get_db),
+    admin: User = Depends(require_admin),
+) -> dict:
+    user = db.get(User, user_id)
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found", headers={"X-Error-Code": "USER_NOT_FOUND"})
+    if user.id == admin.id:
+        raise HTTPException(
+            status_code=400,
+            detail="You cannot delete your own account",
+            headers={"X-Error-Code": "SELF_LOCKOUT"},
+        )
+    if user.role == ROLE_SUPER_ADMIN and user.is_active:
+        active_supers = (
+            db.scalar(
+                select(func.count(User.id)).where(User.role == ROLE_SUPER_ADMIN, User.is_active.is_(True))
+            )
+            or 0
+        )
+        if active_supers <= 1:
+            raise HTTPException(
+                status_code=409,
+                detail="At least one active super admin account must remain",
+                headers={"X-Error-Code": "LAST_SUPER_ADMIN"},
+            )
+    log_audit(
+        db,
+        actor=admin,
+        action="user.delete",
+        entity="user",
+        entity_id=user.id,
+        before=_user_audit_snapshot(user),
+        after=None,
+        ip=request_ip(request),
+    )
+    email = user.email
+    db.delete(user)
+    db.commit()
+    return {"deleted": user_id, "email": email}
+
+
 @router.get("/users/{user_id}")
 def get_user_detail(
     user_id: int,
