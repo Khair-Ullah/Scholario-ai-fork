@@ -226,29 +226,134 @@ TEMPLATES = [
         "slug": "visa-study-plan",
         "title": "Visa Study Plan Letter",
         "category": "Visa",
-        "description": "Organize your study purpose and practical plans; verify all requirements with official authorities.",
-        "body_html": "<p>{{date}}</p><p>To: {{embassy_or_consulate}}</p><p>Subject: Study plan for {{program}} at {{university}}</p><p>Dear Visa Officer,</p><p>My name is {{full_name}}, a citizen of {{citizenship}}. I have been admitted to {{program}} at {{university}}, beginning {{start_date}}. I selected this program because {{academic_reason}}.</p><p>My previous education in {{previous_study}} prepared me through {{preparation}}. The degree will support my plan to {{career_plan}}. I intend to use the skills from this program in {{home_country_plan}}.</p><p>My study costs will be supported by {{funding_sources}}. I have prepared the documents requested in the official application checklist and will follow the visa conditions and reporting requirements that apply to my case.</p><p>Thank you for reviewing my application. I have provided accurate information and can supply further documentation if required.</p><p>Respectfully,<br>{{full_name}}<br>{{contact_details}}</p>",
+        "description": "A formal, print-ready study plan covering your purpose, academic fit, funding, and ties after study.",
+        "body_html": (
+            "<p>{{date}}</p>"
+            "<p><strong>To:</strong><br>{{embassy_or_consulate}}</p>"
+            "<p><strong>Subject: Study Plan and Statement of Purpose — {{program}} at {{university}}</strong></p>"
+            "<p>Dear Visa Officer,</p>"
+            "<p>My name is {{full_name}}, a citizen of {{citizenship}}. I have been admitted to the {{program}} at "
+            "{{university}} in {{destination_country}}, commencing {{start_date}} for {{program_duration}}. The "
+            "purpose of this letter is to explain my academic intentions, financial preparation, and plans after "
+            "graduation.</p>"
+            "<p>I completed {{previous_study}}, where I developed {{relevant_skills}}. {{professional_background}} "
+            "This background has prepared me for the academic demands of the {{program}} and connects directly to "
+            "the knowledge and skills I aim to build.</p>"
+            "<p>I have chosen the {{program}} at {{university}} because {{program_fit}}. The curriculum, teaching, "
+            "and resources at the institution align with my academic interests and long-term career objectives.</p>"
+            "<p>My tuition fees and living expenses will be funded by {{funding_sources}}. To demonstrate that "
+            "sufficient and genuine funds are available for the full duration of my studies, I have attached "
+            "{{financial_documents}}.</p>"
+            "<p>After completing the programme, I intend to {{career_plan}}. I plan to return to {{home_country}}, "
+            "where I have {{home_country_ties}}, and to use the knowledge and skills I gain to "
+            "{{home_country_plan}}.</p>"
+            "<p>I confirm that the information in this letter is true and complete, and I will comply with all "
+            "applicable visa conditions and reporting requirements. Thank you for considering my application. I "
+            "would be glad to provide any additional documentation you may require.</p>"
+            "<p>Sincerely,</p>"
+            "<p><br>{{full_name}}<br>{{phone_number}}<br>{{email_address}}</p>"
+        ),
         "fields_json": [
-            {"key": "date", "label": "Date", "type": "text", "required": True},
-            {"key": "embassy_or_consulate", "label": "Embassy or consulate", "type": "text", "required": True},
-            {"key": "program", "label": "Program", "type": "text", "required": True},
-            {"key": "university", "label": "University", "type": "text", "required": True},
             {"key": "full_name", "label": "Full name", "type": "text", "required": True},
-            {"key": "citizenship", "label": "Citizenship", "type": "text", "required": True},
-            {"key": "start_date", "label": "Start date", "type": "text", "required": True},
-            {"key": "academic_reason", "label": "Academic reason", "type": "textarea", "required": True},
-            {"key": "previous_study", "label": "Previous study", "type": "text", "required": True},
-            {"key": "preparation", "label": "Preparation", "type": "textarea", "required": True},
-            {"key": "career_plan", "label": "Career plan", "type": "textarea", "required": True},
-            {"key": "home_country_plan", "label": "Plans after study", "type": "textarea", "required": True},
-            {"key": "funding_sources", "label": "Funding sources", "type": "textarea", "required": True},
-            {"key": "contact_details", "label": "Contact details", "type": "text", "required": True},
+            {
+                "key": "citizenship",
+                "label": "Nationality / citizenship",
+                "type": "text",
+                "required": True,
+                "hint": "Example: Pakistani",
+            },
+            {"key": "date", "label": "Letter date", "type": "text", "required": True, "hint": "Example: 1 December 2026"},
+            {
+                "key": "embassy_or_consulate",
+                "label": "Embassy or consulate",
+                "type": "textarea",
+                "required": True,
+                "hint": "Office name and full address from your visa application",
+            },
+            {"key": "program", "label": "Programme", "type": "text", "required": True},
+            {"key": "university", "label": "Institution", "type": "text", "required": True},
+            {
+                "key": "destination_country",
+                "label": "Destination country",
+                "type": "text",
+                "required": True,
+                "hint": "Country where you will study",
+            },
+            {"key": "start_date", "label": "Start date", "type": "text", "required": True, "hint": "Example: September 2027"},
+            {
+                "key": "program_duration",
+                "label": "Programme duration",
+                "type": "text",
+                "required": True,
+                "hint": "Example: 2 years, full-time",
+            },
+            {"key": "previous_study", "label": "Previous degree", "type": "text", "required": True},
+            {
+                "key": "relevant_skills",
+                "label": "Relevant skills and experience",
+                "type": "textarea",
+                "required": True,
+                "hint": "Knowledge, projects, or work that relates to the new programme",
+            },
+            {
+                "key": "professional_background",
+                "label": "Professional background",
+                "type": "textarea",
+                "required": True,
+                "hint": "One or two sentences connecting your experience to the programme",
+            },
+            {
+                "key": "program_fit",
+                "label": "Why this course and university?",
+                "type": "textarea",
+                "required": True,
+                "hint": "Curriculum, faculty, facilities, or research that genuinely fit your goals",
+            },
+            {
+                "key": "funding_sources",
+                "label": "Who is funding your studies?",
+                "type": "textarea",
+                "required": True,
+                "hint": "For example: family sponsorship covering tuition and living costs",
+            },
+            {
+                "key": "financial_documents",
+                "label": "Supporting financial documents",
+                "type": "textarea",
+                "required": True,
+                "hint": "Example: bank statements, sponsor letter, scholarship award, or education loan",
+            },
+            {"key": "career_plan", "label": "Career plan after graduation", "type": "textarea", "required": True},
+            {
+                "key": "home_country",
+                "label": "Home country",
+                "type": "text",
+                "required": True,
+                "hint": "Country you intend to return to",
+            },
+            {
+                "key": "home_country_ties",
+                "label": "Ties to your home country",
+                "type": "textarea",
+                "required": True,
+                "hint": "Family, property, employment, or other long-term ties",
+            },
+            {
+                "key": "home_country_plan",
+                "label": "Plans after returning home",
+                "type": "textarea",
+                "required": True,
+                "hint": "How the degree connects to your future in your home country",
+            },
+            {"key": "phone_number", "label": "Phone number", "type": "text", "required": True},
+            {"key": "email_address", "label": "Email address", "type": "text", "required": True},
         ],
-        "recommended_word_range": [400, 650],
+        "recommended_word_range": [550, 750],
         "tips": [
-            "Use only truthful details supported by your documents.",
-            "Follow the official visa authority's requirements; this is not legal advice.",
-            "Do not claim that a visa outcome is guaranteed.",
+            "Keep names, dates, tuition, and funding consistent with your admission and financial documents.",
+            "Use the exact document checklist and format required by the relevant visa authority.",
+            "Write in a factual, formal tone and do not claim that a visa outcome is guaranteed.",
+            "Export the finished letter as a PDF and check that it fits cleanly on A4 paper.",
         ],
     },
 ]

@@ -76,7 +76,7 @@ export type AdminTemplate = {
   category: string;
   description?: string | null;
   body_html?: string | null;
-  fields_json?: { key?: string; label?: string; placeholder?: string; type?: string }[];
+  fields_json?: { key?: string; label?: string; placeholder?: string; hint?: string; type?: string; required?: boolean }[];
   recommended_word_range?: number[];
   tips?: string[];
   is_premium: boolean;

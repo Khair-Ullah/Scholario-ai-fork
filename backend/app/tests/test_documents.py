@@ -87,3 +87,24 @@ def test_user_cannot_read_or_change_another_users_document(client: TestClient) -
     assert client.put(f"/api/documents/{document_id}", json={"title": "Changed"}).status_code == 404
     assert client.get(f"/api/documents/{document_id}/export", params={"format": "txt"}).status_code == 404
     assert client.get("/api/documents").json() == []
+
+
+def test_document_export_pdf_handles_long_lines(client: TestClient) -> None:
+    register(client, "pdf@example.com")
+    long_paragraph = "This is a long sentence that must wrap inside the page margins. " * 40
+    created = client.post(
+        "/api/documents",
+        json={
+            "title": "Visa Study Plan",
+            "content_html": (
+                f"<h2>Study Plan</h2><p>{long_paragraph}</p>"
+                "<p><strong>Subject: Study Plan</strong></p><p>Sincerely,<br>Applicant<br>+10000000000<br>a@b.com</p>"
+            ),
+        },
+    )
+    document_id = created.json()["id"]
+
+    exported = client.get(f"/api/documents/{document_id}/export", params={"format": "pdf"})
+    assert exported.status_code == 200
+    assert exported.headers["content-type"] == "application/pdf"
+    assert exported.content.startswith(b"%PDF")

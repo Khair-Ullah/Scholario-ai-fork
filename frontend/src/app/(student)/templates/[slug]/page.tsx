@@ -13,6 +13,7 @@ import {
   Heading2,
   Italic,
   List,
+  Printer,
   RotateCcw,
   Save,
   Undo2,
@@ -406,8 +407,11 @@ export default function TemplateEditorPage() {
               className="outline-button"
               href={`${API_URL}/api/documents/${documentId}/export?format=pdf`}
             >
-              Export PDF
+              <Download size={14} /> Export PDF
             </a>
+            <button className="outline-button" onClick={() => window.print()}>
+              <Printer size={14} /> Print
+            </button>
             <a
               className="outline-button"
               href={`${API_URL}/api/documents/${documentId}/export?format=txt`}

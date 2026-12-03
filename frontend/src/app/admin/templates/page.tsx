@@ -193,9 +193,10 @@ function TemplateForm({
   const [draft, setDraft] = useState({
     slug: initial?.slug ?? "",
     title: initial?.title ?? "",
-    category: initial?.category ?? "sop",
+    category: initial?.category ?? "Essays",
     description: initial?.description ?? "",
     body_html: initial?.body_html ?? "",
+    fields: JSON.stringify(initial?.fields_json ?? [], null, 2),
     is_premium: initial?.is_premium ?? false,
     is_active: initial?.is_active ?? true,
     min: initial?.recommended_word_range?.[0] ?? 250,
@@ -209,6 +210,15 @@ function TemplateForm({
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
+    let fields_json: AdminTemplate["fields_json"] = [];
+    try {
+      const parsed: unknown = JSON.parse(draft.fields || "[]");
+      if (!Array.isArray(parsed)) throw new Error("not an array");
+      fields_json = parsed as AdminTemplate["fields_json"];
+    } catch {
+      onError("Questions JSON is invalid. Use a JSON array.");
+      return;
+    }
     setSaving(true);
     onError("");
     try {
@@ -218,6 +228,7 @@ function TemplateForm({
         category: draft.category,
         description: draft.description || null,
         body_html: draft.body_html || null,
+        fields_json,
         is_premium: draft.is_premium,
         is_active: draft.is_active,
         recommended_word_range: [draft.min, draft.max],
@@ -250,15 +261,28 @@ function TemplateForm({
       <label>
         Category
         <select value={draft.category} onChange={(e) => set("category", e.target.value)}>
-          <option value="sop">Statement of purpose</option>
-          <option value="motivation">Motivation letter</option>
-          <option value="essay">Essay</option>
-          <option value="other">Other</option>
+          <option value="Essays">Statement of purpose</option>
+          <option value="Research">Research</option>
+          <option value="Letters">Letters</option>
+          <option value="Emails">Emails</option>
+          <option value="CV">CV</option>
+          <option value="Visa">Visa</option>
+          <option value="Other">Other</option>
         </select>
       </label>
       <label>
         Description
         <textarea value={draft.description} onChange={(e) => set("description", e.target.value)} />
+      </label>
+      <label>
+        Document content (HTML)
+        <span>Use placeholders like {"{{full_name}}"} to insert student answers.</span>
+        <textarea className="admin-code-editor" value={draft.body_html} onChange={(e) => set("body_html", e.target.value)} />
+      </label>
+      <label>
+        Questions (JSON)
+        <span>Fields shown in the student editor. Keep each key aligned with a placeholder above.</span>
+        <textarea className="admin-code-editor" value={draft.fields} onChange={(e) => set("fields", e.target.value)} />
       </label>
       <label>
         Target word range (min–max)
