@@ -5528,3 +5528,123 @@ section {
 
 .admin-drawer textarea.admin-code-editor { min-height: 220px; padding: 10px; font: 10px/1.55 ui-monospace, SFMono-Regular, Menlo, monospace; }
 
+.app-content .text-button { font-size: 14px; }
+.app-content .notice-strip { font-size: 13px; }
+.app-content .pagination { font-size: 12.5px; }
+.app-content .action-message { font-size: 13px; }
+.app-content .loading-line { font-size: 14px; }
+.app-content .status-pill { font-size: 11.5px; }
+.app-content .empty-state strong { font-size: 15px; }
+.app-content .empty-state > span { font-size: 13.5px; }
+.app-content .quick-actions strong { font-size: 13.5px; }
+.app-content .funding-tag { font-size: 11.5px; }
+
+.app-content .onboarding-exit { font-size: 13.5px; }
+.app-content .wizard-save-hint { font-size: 12.5px; }
+.app-content .wizard-progress-card-top span { font-size: 11.5px; }
+.app-content .wizard-step-label { font-size: 13px; }
+.app-content .wizard-step-label > span { font-size: 11px; }
+.app-content .wizard-steps-foot { font-size: 11.5px; }
+.app-content .wizard-label { font-size: 14px; }
+.app-content .wizard-label input, .app-content .wizard-label select { font-size: 14px; }
+.app-content .country-search input { font-size: 14px; }
+.app-content .option-card { font-size: 13.5px; }
+.app-content .choice-chip { font-size: 13px; }
+.app-content .score-panel-head span { font-size: 13.5px; }
+.app-content .score-result-card span { font-size: 11.5px; }
+.app-content .toggle-row { font-size: 13px; }
+.app-content .review-list span { font-size: 12.5px; }
+.app-content .review-list strong { font-size: 13.5px; }
+.app-content .review-list button { font-size: 12px; }
+.app-content .wizard-review-note { font-size: 13px; }
+.app-content .wizard-actions-note { font-size: 12.5px; }
+.app-content .wizard-loading strong, .app-content .wizard-load-failed strong { font-size: 15px; }
+.app-content .wizard-loading span, .app-content .wizard-load-failed span { font-size: 13px; }
+.app-content .wizard-mobile-status span { font-size: 11.5px; }
+.app-content .wizard-mobile-status strong { font-size: 13px; }
+
+.app-content .matches-refresh-note { font-size: 12px; }
+.app-content .matches-hero-stats span { font-size: 11.5px; }
+.app-content .matches-error { font-size: 13px; }
+.app-content .matches-search input { font-size: 14px; }
+.app-content .matches-filter-trigger { font-size: 13px; }
+.app-content .matches-filter-trigger > span { font-size: 11px; }
+.app-content .matches-sort { font-size: 11px; }
+.app-content .matches-sort select { font-size: 13.5px; }
+.app-content .matches-active-filters > span { font-size: 12px; }
+.app-content .matches-filter-chip { font-size: 12.5px; }
+.app-content .matches-filter-done { font-size: 13px; }
+.app-content .filter-group h3 { font-size: 11.5px; }
+.app-content .filter-option { font-size: 13px; }
+.app-content .matches-meta { font-size: 12.5px; }
+.app-content .match-rank { font-size: 11.5px; }
+.app-content .match-chance { font-size: 11px; }
+.app-content .match-facts span { font-size: 11.5px; }
+.app-content .match-chance-panel span { font-size: 11px; }
+.app-content .match-card-link { font-size: 13px; }
+.app-content .matches-pagination { font-size: 12.5px; }
+
+.app-content .results-search input { font-size: 14px; }
+.app-content .sort-select, .app-content .sort-select select { font-size: 13px; }
+.app-content .result-facts span { font-size: 11.5px; }
+.app-content .result-chance span { font-size: 12px; }
+.app-content .result-link { font-size: 13.5px; }
+.app-content .detail-description, .app-content .detail-description p { font-size: 15px; }
+.app-content .detail-badges span { font-size: 12px; }
+.app-content .fact-grid > div > span:first-child { font-size: 13px; }
+.app-content .fact-grid strong { font-size: 13.5px; }
+.app-content .detail-side-facts > div span { font-size: 12.5px; }
+.app-content .detail-side-facts > div strong { font-size: 13.5px; }
+.app-content .chance-label { font-size: 12.5px; }
+.app-content .estimate-note { font-size: 12.5px; }
+.app-content .application-guide-head > p:last-child { font-size: 15.5px; }
+.app-content .application-guide-steps > div > span { font-size: 11.5px; }
+.app-content .application-guide-steps strong { font-size: 15px; }
+.app-content .application-guide-steps p { font-size: 14.5px; }
+
+.app-content .tracker-column h2 { font-size: 12px; }
+.app-content .tracker-item > a small, .app-content .tracker-country { font-size: 12.5px; }
+.app-content .tracker-date { font-size: 12.5px; }
+.app-content .status-change { font-size: 12.5px; }
+.app-content .status-change select { font-size: 12.5px; }
+.app-content .checklist-add input { font-size: 14px; }
+.app-content .checklist-item-copy strong { font-size: 13.5px; }
+.app-content .checklist-item-copy span { font-size: 12.5px; }
+.app-content .profile-section-title strong { font-size: 14px; }
+.app-content .profile-section-title span { font-size: 12.5px; }
+.app-content .profile-section-mark { font-size: 11px; }
+.app-content .plan-chip { font-size: 12.5px; }
+.app-content .notification-row > div strong { font-size: 13.5px; }
+.app-content .notification-row > div small { font-size: 12.5px; }
+
+.app-content .document-title { font-size: 12.5px; }
+.app-content .document-title input { font-size: 13.5px; }
+.app-content .document-panel-head strong { font-size: 13.5px; }
+.app-content .document-form .wizard-label { font-size: 13.5px; }
+.app-content .document-form .wizard-label input, .app-content .document-form .wizard-label textarea { font-size: 13.5px; }
+.app-content .document-tips strong { font-size: 12.5px; }
+.app-content .editor-word-count { font-size: 12px; }
+.app-content .version-strip button { font-size: 12.5px; }
+.app-content .template-tabs button { font-size: 13px; }
+.app-content .template-copy strong { font-size: 13.5px; }
+.app-content .template-copy small { font-size: 12.5px; }
+.app-content .template-length { font-size: 12.5px; }
+
+.app-content .advisor-history-head strong { font-size: 13px; }
+.app-content .session-button { font-size: 12.5px; }
+.app-content .advisor-title span { font-size: 12px; }
+.app-content .chat-welcome strong { font-size: 14px; }
+.app-content .suggested-prompts button { font-size: 12px; }
+.app-content .typing-line { font-size: 12.5px; }
+.app-content .chat-composer textarea { font-size: 13.5px; }
+.app-content .review-input textarea { font-size: 14px; }
+.app-content .review-footer { font-size: 12.5px; }
+.app-content .review-empty strong { font-size: 13.5px; }
+.app-content .review-empty span { font-size: 12.5px; }
+.app-content .review-score span { font-size: 11.5px; }
+.app-content .subscore-grid > div { font-size: 12.5px; }
+.app-content .review-issue strong, .app-content .review-suggestion strong { font-size: 12.5px; }
+.app-content .referral-link > span { font-size: 13px; }
+.app-content .referral-progress > div { font-size: 12px; }
+.app-content .visa-steps li > span { font-size: 12px; }
+
