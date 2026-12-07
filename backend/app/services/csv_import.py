@@ -275,24 +275,25 @@ def import_csv(
             if row.get("IELTS_required", "").strip().lower() in {"true", "y"} and not cleaned["ielts_band"]:
                 report["warnings"] += 1
             if len(report["preview"]) < 20:
-                report["preview"].append(
-                    {
-                        key: cleaned[key]
-                        for key in (
-                            "scholarship_id",
-                            "title",
-                            "university_name",
-                            "host_country",
-                            "level",
-                            "scholarship_type",
-                            "ielts_required",
-                            "ielts_band",
-                            "deadline_date",
-                            "is_active",
-                        )
-                        if key in cleaned
-                    }
-                )
+                preview = {
+                    key: cleaned[key]
+                    for key in (
+                        "scholarship_id",
+                        "title",
+                        "university_name",
+                        "host_country",
+                        "level",
+                        "scholarship_type",
+                        "ielts_required",
+                        "ielts_band",
+                        "deadline_date",
+                        "deadline_kind",
+                        "application_url",
+                    )
+                }
+                if preview["deadline_date"] is not None:
+                    preview["deadline_date"] = preview["deadline_date"].isoformat()
+                report["preview"].append(preview)
             existing = session.get(Scholarship, cleaned["scholarship_id"])
             if existing is None:
                 if dry_run:

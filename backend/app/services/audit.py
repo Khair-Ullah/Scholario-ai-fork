@@ -1,3 +1,5 @@
+import json
+from datetime import date, datetime
 from typing import Any
 
 from sqlalchemy.orm import Session
@@ -6,6 +8,20 @@ from app.models import AuditLog, User
 from app.services.net import client_ip
 
 SENSITIVE_KEYS = frozenset({"password_hash", "token_hash"})
+
+
+def _json_safe(value: Any) -> Any:
+    if isinstance(value, (datetime, date)):
+        return value.isoformat()
+    if isinstance(value, dict):
+        return {str(key): _json_safe(item) for key, item in value.items()}
+    if isinstance(value, (list, tuple, set)):
+        return [_json_safe(item) for item in value]
+    try:
+        json.dumps(value)
+        return value
+    except TypeError:
+        return str(value)
 
 
 def _changed(before: dict[str, Any] | None, after: dict[str, Any] | None) -> dict[str, Any] | None:
@@ -22,8 +38,8 @@ def _changed(before: dict[str, Any] | None, after: dict[str, Any] | None) -> dic
     if not keys:
         return None
     return {
-        "before": {key: before.get(key) for key in keys},
-        "after": {key: after.get(key) for key in keys},
+        "before": {key: _json_safe(before.get(key)) for key in keys},
+        "after": {key: _json_safe(after.get(key)) for key in keys},
     }
 
 
