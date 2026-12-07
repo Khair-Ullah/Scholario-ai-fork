@@ -94,7 +94,15 @@ def test_admin_can_upload_csv_and_get_import_report(client: TestClient) -> None:
     client.post("/api/auth/admin/login", json={"email": "admin@example.com", "password": "admin-password-123"})
     buffer = io.StringIO()
     writer = csv.DictWriter(
-        buffer, fieldnames=["scholarship_id", "title", "university_name", "IELTS_required", "IELTS_band_recommendation"]
+        buffer,
+        fieldnames=[
+            "scholarship_id",
+            "title",
+            "university_name",
+            "IELTS_required",
+            "IELTS_band_recommendation",
+            "deadline",
+        ],
     )
     writer.writeheader()
     writer.writerow(
@@ -103,6 +111,7 @@ def test_admin_can_upload_csv_and_get_import_report(client: TestClient) -> None:
             "title": "Imported award",
             "university_name": "Upload University",
             "IELTS_required": "False",
+            "deadline": "15 Jun 2026",
         }
     )
     response = client.post(
@@ -291,11 +300,17 @@ def test_import_dry_run_does_not_persist(client: TestClient) -> None:
     client.post("/api/auth/admin/login", json={"email": "admin@example.com", "password": "admin-password-123"})
     buffer = io.StringIO()
     writer = csv.DictWriter(
-        buffer, fieldnames=["scholarship_id", "title", "university_name", "IELTS_required"]
+        buffer, fieldnames=["scholarship_id", "title", "university_name", "IELTS_required", "deadline"]
     )
     writer.writeheader()
     writer.writerow(
-        {"scholarship_id": "DRY-1", "title": "Dry run", "university_name": "Dry U", "IELTS_required": "False"}
+        {
+            "scholarship_id": "DRY-1",
+            "title": "Dry run",
+            "university_name": "Dry U",
+            "IELTS_required": "False",
+            "deadline": "15 Jun 2026",
+        }
     )
     response = client.post(
         "/api/admin/scholarships/import-csv/dry-run",
@@ -307,6 +322,7 @@ def test_import_dry_run_does_not_persist(client: TestClient) -> None:
     assert body["rows_read"] == 1
     assert body["would_insert"] == 1
     assert len(body["preview"]) == 1
+    assert body["preview"][0]["deadline_date"] == "2026-06-15"
     assert client.get("/api/admin/scholarships?q=dry").json()["total"] == 0
 
 

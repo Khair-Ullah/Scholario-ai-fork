@@ -175,14 +175,19 @@ export default function AdminScholarshipsPage() {
   }
 
   async function upload(event: ChangeEvent<HTMLInputElement>, dryRun: boolean) {
-    const file = event.target.files?.[0];
+    const input = event.currentTarget;
+    const file = input.files?.[0];
     if (!file) return;
     setBusy(dryRun ? "preview" : "import");
     setError("");
     try {
       const result = await adminApi.uploadScholarshipsCsv(file, dryRun);
-      if (dryRun) setPreview(result.import);
-      else {
+      if (dryRun) {
+        setPreview(result.import);
+        setToast(
+          `Preview ready: ${result.import.rows_read} rows (${result.import.would_insert} new, ${result.import.would_update} updates).`,
+        );
+      } else {
         setToast(
           `Imported ${result.import.inserted}; updated ${result.import.updated}; skipped ${result.import.skipped}.`,
         );
@@ -193,7 +198,7 @@ export default function AdminScholarshipsPage() {
       setError(cause instanceof Error ? cause.message : "Could not process this file.");
     } finally {
       setBusy("");
-      event.target.value = "";
+      input.value = "";
     }
   }
 
@@ -352,6 +357,49 @@ export default function AdminScholarshipsPage() {
         </button>
       </div>
 
+      {preview && (
+        <section className="admin-box">
+          <h3>CSV preview (dry run)</h3>
+          <p>
+            {preview.rows_read} rows read — would insert {preview.would_insert} — would update {preview.would_update}
+            {" "}— unknown countries {preview.unknown_country} — warnings {preview.warnings}
+            {preview.source_file ? ` — ${preview.source_file}` : ""}
+          </p>
+          {preview.errors.length > 0 && (
+            <ul className="admin-error-list">
+              {preview.errors.slice(0, 10).map((message, index) => (
+                <li key={index}>{message}</li>
+              ))}
+            </ul>
+          )}
+          <div className="admin-table-wrap">
+            <table className="admin-table">
+              <thead>
+                <tr>
+                  <th>Row</th>
+                  <th>Title</th>
+                  <th>University</th>
+                  <th>Country</th>
+                </tr>
+              </thead>
+              <tbody>
+                {preview.preview.map((row, index) => (
+                  <tr key={index}>
+                    <td>{index + 1}</td>
+                    <td>{String(row.title ?? "")}</td>
+                    <td>{String(row.university_name ?? "")}</td>
+                    <td>{String(row.host_country ?? "")}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <button className="admin-outline" onClick={() => setPreview(null)}>
+            Close preview
+          </button>
+        </section>
+      )}
+
       {view === "sources" ? (
         <div className="admin-table-wrap">
           <table className="admin-table">
@@ -494,48 +542,6 @@ export default function AdminScholarshipsPage() {
             }
           />
 
-          {preview && (
-            <section className="admin-box">
-              <h3>CSV preview (dry run)</h3>
-              <p>
-                {preview.rows_read} rows read · would insert {preview.would_insert} · would update {preview.would_update}
-                {" "}· unknown countries {preview.unknown_country} · warnings {preview.warnings}
-                {preview.source_file ? ` · ${preview.source_file}` : ""}
-              </p>
-              {preview.errors.length > 0 && (
-                <ul className="admin-error-list">
-                  {preview.errors.slice(0, 10).map((message, index) => (
-                    <li key={index}>{message}</li>
-                  ))}
-                </ul>
-              )}
-              <div className="admin-table-wrap">
-                <table className="admin-table">
-                  <thead>
-                    <tr>
-                      <th>Row</th>
-                      <th>Title</th>
-                      <th>University</th>
-                      <th>Country</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {preview.preview.map((row, index) => (
-                      <tr key={index}>
-                        <td>{index + 1}</td>
-                        <td>{String(row.title ?? "")}</td>
-                        <td>{String(row.university_name ?? "")}</td>
-                        <td>{String(row.host_country ?? "")}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-              <button className="admin-outline" onClick={() => setPreview(null)}>
-                Close preview
-              </button>
-            </section>
-          )}
         </>
       )}
 
