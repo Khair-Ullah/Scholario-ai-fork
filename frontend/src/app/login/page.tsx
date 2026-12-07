@@ -6,7 +6,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { ArrowRight, Eye, EyeOff } from "lucide-react";
 import AuthGate, { AuthLink, AuthSwitchLink } from "@/components/AuthGate";
 import GoogleButton from "@/components/GoogleButton";
-import { ApiError, apiFetch, resetSessionCache } from "@/lib/api";
+import { ApiError, apiFetch, setSessionUser, type SessionUser } from "@/lib/api";
 
 function LoginContent() {
   const router = useRouter();
@@ -26,11 +26,11 @@ function LoginContent() {
     setError("");
     setForbidden(false);
     try {
-      await apiFetch("/api/auth/login", {
+      const result = await apiFetch<{ user: SessionUser }>("/api/auth/login", {
         method: "POST",
         body: JSON.stringify({ email, password }),
       });
-      resetSessionCache();
+      setSessionUser(result.user);
       const next = searchParams.get("next");
       const safeNext =
         next && next.startsWith("/") && !next.startsWith("//") && !next.includes("\\")

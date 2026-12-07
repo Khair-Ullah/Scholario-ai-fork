@@ -216,7 +216,8 @@ def _set_session(response: Response, user: User, db: Session, request: Request) 
 
 
 def _check_lockout(db: Session, email: str, ip: str | None = None) -> None:
-    if auth_guard.is_locked(db, email) or auth_guard.is_ip_locked(db, ip):
+    email_locked, ip_locked = auth_guard.lockout_status(db, email, ip)
+    if email_locked or ip_locked:
         raise HTTPException(
             status_code=429,
             detail="Too many failed sign-in attempts. Try again later.",
@@ -302,12 +303,10 @@ def _authenticate(
             headers={"X-Error-Code": "AUTH_FORBIDDEN"},
         )
     _verify_second_factor(user, payload, db, ip)
-    auth_guard.clear_attempts(db, email)
-    auth_guard.clear_ip_attempts(db, ip)
+    auth_guard.clear_login_attempts(db, email, ip)
     user.last_login_at = datetime.now(UTC)
     _set_session(response, user, db, request)
     db.commit()
-    db.refresh(user)
     return AuthResponse(user=UserPublic.model_validate(user), message="Signed in")
 
 

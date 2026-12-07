@@ -87,6 +87,10 @@ export function resetSessionCache(): void {
   meCache = null;
 }
 
+export function setSessionUser(user: SessionUser): void {
+  meCache = Promise.resolve(user);
+}
+
 export function getMe(force = false): Promise<SessionUser> {
   if (force || !meCache) {
     meCache = apiFetch<SessionUser>("/api/auth/me").catch((error) => {

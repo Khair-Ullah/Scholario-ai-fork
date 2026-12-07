@@ -204,41 +204,36 @@ class SettingsPatch(BaseModel):
 def stats(db: Session = Depends(get_db), admin: User = Depends(require_admin)) -> dict:
     today = datetime.now(UTC).date()
     start_7d = today - timedelta(days=6)
-    new_today = (
-        db.scalar(
-            select(func.count(User.id)).where(func.date(User.created_at) == today)
+    week_start = datetime.combine(start_7d, time(0))
+    metrics = db.execute(
+        select(
+            select(func.count(User.id)).scalar_subquery().label("users"),
+            select(func.count(User.id))
+            .where(func.date(User.created_at) == today)
+            .scalar_subquery()
+            .label("new_today"),
+            select(func.count(User.id))
+            .where(User.created_at >= week_start)
+            .scalar_subquery()
+            .label("new_7d"),
+            select(func.count(User.id))
+            .where(User.plan == "pro")
+            .scalar_subquery()
+            .label("pro_users"),
+            select(func.count(Scholarship.scholarship_id)).scalar_subquery().label("scholarships"),
+            select(func.count(Scholarship.scholarship_id))
+            .where(Scholarship.is_active.is_(True))
+            .scalar_subquery()
+            .label("active_scholarships"),
+            select(func.count()).select_from(SavedScholarship).scalar_subquery().label("saved"),
+            select(func.count(Application.id)).scalar_subquery().label("applications"),
+            select(func.count()).select_from(Document).scalar_subquery().label("documents"),
+            select(func.count(ChatMessage.id))
+            .where(ChatMessage.created_at >= week_start)
+            .scalar_subquery()
+            .label("ai_messages_7d"),
         )
-        or 0
-    )
-    new_7d = (
-        db.scalar(
-            select(func.count(User.id)).where(
-                User.created_at >= datetime.combine(start_7d, time(0))
-            )
-        )
-        or 0
-    )
-    pro_users = db.scalar(select(func.count(User.id)).where(User.plan == "pro")) or 0
-    scholarships = db.scalar(select(func.count(Scholarship.scholarship_id))) or 0
-    active_scholarships = (
-        db.scalar(
-            select(func.count(Scholarship.scholarship_id)).where(
-                Scholarship.is_active.is_(True)
-            )
-        )
-        or 0
-    )
-    saved = db.scalar(select(func.count()).select_from(SavedScholarship)) or 0
-    applications = db.scalar(select(func.count(Application.id))) or 0
-    documents = db.scalar(select(func.count()).select_from(Document)) or 0
-    ai_messages_7d = (
-        db.scalar(
-            select(func.count(ChatMessage.id)).where(
-                ChatMessage.created_at >= datetime.combine(start_7d, time(0))
-            )
-        )
-        or 0
-    )
+    ).one()
     signups_by_day_rows = db.execute(
         select(
             func.date(User.created_at).label("date"),
@@ -280,16 +275,16 @@ def stats(db: Session = Depends(get_db), admin: User = Depends(require_admin)) -
         for r in latest_users_rows
     ]
     return {
-        "users": db.scalar(select(func.count(User.id))) or 0,
-        "new_today": new_today,
-        "new_7d": new_7d,
-        "pro_users": pro_users,
-        "scholarships": scholarships,
-        "active_scholarships": active_scholarships,
-        "saved": saved,
-        "applications": applications,
-        "documents": documents,
-        "ai_messages_7d": ai_messages_7d,
+        "users": metrics.users,
+        "new_today": metrics.new_today,
+        "new_7d": metrics.new_7d,
+        "pro_users": metrics.pro_users,
+        "scholarships": metrics.scholarships,
+        "active_scholarships": metrics.active_scholarships,
+        "saved": metrics.saved,
+        "applications": metrics.applications,
+        "documents": metrics.documents,
+        "ai_messages_7d": metrics.ai_messages_7d,
         "signups_by_day": signups_by_day,
         "top_saved": top_saved,
         "latest_users": latest_users,

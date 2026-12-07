@@ -5,7 +5,7 @@ import Image from "next/image";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
-import { ApiError, apiFetch, resetSessionCache } from "@/lib/api";
+import { ApiError, apiFetch, setSessionUser, type SessionUser } from "@/lib/api";
 
 export default function ConsultantLoginPage() {
   const router = useRouter();
@@ -21,11 +21,11 @@ export default function ConsultantLoginPage() {
     setBusy(true);
     setError("");
     try {
-      await apiFetch("/api/auth/consultant/login", {
+      const result = await apiFetch<{ user: SessionUser }>("/api/auth/consultant/login", {
         method: "POST",
         body: JSON.stringify({ email, password, totp_code: totpCode || undefined }),
       });
-      resetSessionCache();
+      setSessionUser(result.user);
       router.replace("/consultant/dashboard");
     } catch (cause) {
       if (cause instanceof ApiError && cause.code === "MFA_REQUIRED") {
