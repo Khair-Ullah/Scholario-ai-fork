@@ -140,6 +140,7 @@ def test_admin_can_hide_and_show_csv_import_source(client: TestClient) -> None:
             "IELTS_required",
             "IELTS_band_recommendation",
             "application_url",
+            "host_country",
         ],
     )
     writer.writeheader()
@@ -150,6 +151,7 @@ def test_admin_can_hide_and_show_csv_import_source(client: TestClient) -> None:
             "university_name": "Source University",
             "IELTS_required": "False",
             "application_url": "https://example.org/csv-source-apply",
+            "host_country": "Canada",
         }
     )
     uploaded = client.post(
@@ -162,6 +164,7 @@ def test_admin_can_hide_and_show_csv_import_source(client: TestClient) -> None:
     item = listed.json()["items"][0]
     assert item["source_file"] == "source.csv"
     assert item["application_url"] == "https://example.org/csv-source-apply"
+    assert item["host_country"] == "Canada"
     assert client.get("/api/scholarships?q=CSV%20Source%20Award").json()["total"] >= 1
 
     hidden = client.post(

@@ -188,17 +188,16 @@ export default function AdminScholarshipsPage() {
           `Preview ready: ${result.import.rows_read} rows (${result.import.would_insert} new, ${result.import.would_update} updates).`,
         );
       } else {
-        const importedSource = result.import.source_file ?? "";
         setView("listings");
         setQuery("");
         setDraft("");
         setLevel("");
-        setSourceFilter(importedSource);
+        setSourceFilter("");
         setToast(
           `Inserted ${result.import.inserted}; updated ${result.import.updated}; skipped ${result.import.skipped}. Catalogue total: ${(result.import.catalogue_total ?? 0).toLocaleString()}.`,
         );
         await loadSources();
-        await load(1, "", "", importedSource);
+        await load(1, "", "", "");
       }
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Could not process this file.");

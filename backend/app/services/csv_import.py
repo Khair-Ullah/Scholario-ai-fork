@@ -136,6 +136,15 @@ def clean_source_row(
     )
     description_text = bleach.clean(description_html, tags=[], strip=True)
     university = raw.get("university_name", "")
+    csv_country = (
+        raw.get("host_country")
+        or raw.get("country")
+        or raw.get("university_country")
+        or ""
+    ).strip()
+    mapped_country = country_map.get(university)
+    if not mapped_country or mapped_country == "Unknown":
+        mapped_country = csv_country
     searchable = " ".join(
         (
             raw.get("title", ""),
@@ -164,7 +173,7 @@ def clean_source_row(
         "title": raw.get("title") or "Untitled scholarship",
         "university_name": university or None,
         "scholarship_type": raw.get("scholarship_type") or None,
-        "host_country": country_map.get(university, "Unknown"),
+        "host_country": mapped_country or "Unknown",
         "ielts_required": parse_bool(raw.get("IELTS_required"))[0],
         "ielts_band": raw.get("IELTS_band_recommendation") or None,
         "ielts_tier": ielts_tier,
