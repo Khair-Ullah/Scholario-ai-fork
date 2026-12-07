@@ -121,6 +121,7 @@ def test_admin_can_upload_csv_and_get_import_report(client: TestClient) -> None:
     assert response.json()["import"]["rows_read"] == 1
     assert response.json()["import"]["inserted"] == 1
     assert response.json()["import"]["source_file"] == "scholarships.csv"
+    assert response.json()["import"]["catalogue_total"] == 2
 
     sources = client.get("/api/admin/scholarships/import-sources")
     assert sources.status_code == 200

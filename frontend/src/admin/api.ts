@@ -206,6 +206,7 @@ export type ImportReport = {
   would_update: number;
   dry_run: boolean;
   source_file?: string | null;
+  catalogue_total?: number;
 };
 
 const qs = (params: Record<string, string | number | boolean | undefined | null>) => {

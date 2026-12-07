@@ -274,11 +274,15 @@ function SectionHead({
 }
 
 export default async function HomePage() {
-  const stats = await fetchPublic<Stats>("/api/public/stats", {
-    scholarships: 9338,
-    universities: 844,
-    countries: 0,
-  });
+  const stats = await fetchPublic<Stats>(
+    "/api/public/stats",
+    {
+      scholarships: 9338,
+      universities: 844,
+      countries: 0,
+    },
+    { revalidate: 0 },
+  );
   const featured = await fetchPublic<FeaturedResponse>("/api/public/featured", fallbackFeatured);
   const countryLabel = stats.countries > 0 ? number(stats.countries) : "Multiple";
 

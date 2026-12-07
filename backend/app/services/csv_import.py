@@ -7,7 +7,7 @@ from pathlib import Path
 from typing import Any
 
 import bleach
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.models import Scholarship, UniversityCountry
@@ -323,4 +323,5 @@ def import_csv(
         session.rollback()
     else:
         session.commit()
+        report["catalogue_total"] = session.scalar(select(func.count(Scholarship.scholarship_id))) or 0
     return report

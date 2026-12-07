@@ -13,19 +13,24 @@ const cache = new Map<string, { value: unknown; expires: number }>();
  * when the backend is restarting. Successful responses are cached in-process for
  * 30 seconds so the landing page stays fast under repeated requests.
  */
-export async function fetchPublic<T>(path: string, fallback: T): Promise<T> {
+export async function fetchPublic<T>(
+  path: string,
+  fallback: T,
+  options: { revalidate?: number } = {},
+): Promise<T> {
   const now = Date.now();
+  const ttl = options.revalidate === undefined ? CACHE_TTL_MS : options.revalidate * 1000;
   const hit = cache.get(path);
-  if (hit && hit.expires > now) return hit.value as T;
+  if (hit && ttl > 0 && hit.expires > now) return hit.value as T;
 
   try {
     const response = await fetch(`${BASE}${path}`, {
-      next: { revalidate: 60 },
+      next: { revalidate: options.revalidate ?? 60 },
       headers: { Accept: "application/json" },
     });
     if (!response.ok) return fallback;
     const data = (await response.json()) as T;
-    cache.set(path, { value: data, expires: now + CACHE_TTL_MS });
+    if (ttl > 0) cache.set(path, { value: data, expires: now + ttl });
     return data;
   } catch {
     return fallback;
