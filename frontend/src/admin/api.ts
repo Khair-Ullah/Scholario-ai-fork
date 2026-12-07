@@ -30,6 +30,7 @@ export type AdminScholarship = {
   university_name?: string | null;
   host_country?: string | null;
   application_url?: string | null;
+  source_file?: string | null;
   level?: string | null;
   scholarship_type?: string | null;
   is_active?: boolean;
@@ -185,6 +186,13 @@ export type ConsultantWarning = {
   created_at?: string | null;
 };
 
+export type ImportSource = {
+  source_file: string | null;
+  label: string;
+  total: number;
+  active: number;
+};
+
 export type ImportReport = {
   rows_read: number;
   inserted: number;
@@ -197,6 +205,7 @@ export type ImportReport = {
   would_insert: number;
   would_update: number;
   dry_run: boolean;
+  source_file?: string | null;
 };
 
 const qs = (params: Record<string, string | number | boolean | undefined | null>) => {
@@ -220,9 +229,18 @@ export const adminApi = {
     host_country?: string;
     is_active?: boolean;
     scholarship_type?: string;
+    source_file?: string;
     sort?: string;
     order?: string;
   }) => apiFetch<Paginated<AdminScholarship>>(`/api/admin/scholarships${qs(params)}`),
+
+  listImportSources: () => apiFetch<ImportSource[]>("/api/admin/scholarships/import-sources"),
+
+  manageImportSource: (source: string, action: "activate" | "deactivate" | "delete") =>
+    apiFetch<{ action: string; source: string; total: number; affected: number; blocked: string[] }>(
+      "/api/admin/scholarships/import-sources",
+      { method: "POST", body: JSON.stringify({ source, action }) },
+    ),
 
   createScholarship: (body: Partial<AdminScholarship> & { scholarship_id: string; title: string }) =>
     apiFetch<AdminScholarship>("/api/admin/scholarships", {

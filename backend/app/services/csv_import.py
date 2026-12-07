@@ -109,7 +109,20 @@ def derive_ielts_tier(row: dict[str, str]) -> tuple[int, str | None]:
     return (2, "IELTS required but band missing; defaulted to tier 2") if required else (0, None)
 
 
-def clean_source_row(row: dict[str, str], country_map: dict[str, str]) -> dict[str, Any]:
+def _clean_url(value: str | None) -> str | None:
+    text = (value or "").strip()
+    if not text:
+        return None
+    if text.startswith(("http://", "https://")):
+        return text
+    return None
+
+
+def clean_source_row(
+    row: dict[str, str],
+    country_map: dict[str, str],
+    source_file: str | None = None,
+) -> dict[str, Any]:
     raw = {key: (value or "").strip() for key, value in row.items() if key}
     fields = parse_list(raw.get("intelligent_fields_of_study"))
     docs = [pretty_document_name(item) for item in parse_list(raw.get("documents_list"))]
@@ -131,6 +144,20 @@ def clean_source_row(row: dict[str, str], country_map: dict[str, str]) -> dict[s
             " ".join(fields),
         )
     ).lower()
+    application_url = None
+    for key in (
+        "application_url",
+        "apply_link",
+        "official_link",
+        "url",
+        "link",
+        "website",
+        "scholarship_url",
+        "application_link",
+    ):
+        application_url = _clean_url(raw.get(key))
+        if application_url:
+            break
     return {
         "scholarship_id": raw.get("scholarship_id", "").strip(),
         "level": raw.get("level") or None,
@@ -146,12 +173,13 @@ def clean_source_row(row: dict[str, str], country_map: dict[str, str]) -> dict[s
         "deadline_date": deadline_date,
         "deadline_kind": deadline_kind,
         "selection_ratio_percent": ratio,
-        "application_url": None,
+        "application_url": application_url,
         "is_active": True,
         "description_html": description_html or None,
         "description_text": description_text or None,
         "search_text": searchable,
         "source_data": raw,
+        "source_file": source_file,
     }
 
 
@@ -199,6 +227,7 @@ def import_csv(
     country_map_path: Path,
     chunk_size: int = 500,
     dry_run: bool = False,
+    source_file: str | None = None,
 ) -> dict[str, Any]:
     countries = read_country_map(country_map_path)
     for mapping in session.scalars(select(UniversityCountry)).all():
@@ -215,6 +244,7 @@ def import_csv(
         "would_insert": 0,
         "would_update": 0,
         "dry_run": dry_run,
+        "source_file": source_file,
     }
     seen_ids: set[str] = set()
     with file_path.open(encoding="utf-8-sig", newline="") as handle:
@@ -225,7 +255,7 @@ def import_csv(
         for row in reader:
             report["rows_read"] += 1
             try:
-                cleaned = clean_source_row(row, countries)
+                cleaned = clean_source_row(row, countries, source_file=source_file)
             except Exception as exc:  # noqa: BLE001 - surface row-level problems to the admin
                 report["errors"].append(f"row {report['rows_read']}: {exc}")
                 continue
@@ -276,9 +306,15 @@ def import_csv(
                     report["would_update"] += 1
                     report["updated"] += 1
                 else:
+                    same_source = (existing.source_file or "") == (cleaned.get("source_file") or "")
                     for key, value in cleaned.items():
-                        if key != "application_url" or value is not None:
-                            setattr(existing, key, value)
+                        if key == "is_active":
+                            if not same_source:
+                                existing.is_active = True
+                            continue
+                        if key == "application_url" and value is None and existing.application_url:
+                            continue
+                        setattr(existing, key, value)
                     report["updated"] += 1
             if not dry_run and report["rows_read"] % chunk_size == 0:
                 session.commit()

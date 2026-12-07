@@ -361,6 +361,7 @@ def register(
         if referred_count >= 3 and referrer.plan != "pro":
             referrer.plan = "pro"
     if not verification_required:
+        user.last_login_at = datetime.now(UTC)
         _set_session(response, user, db, request)
         db.commit()
         return RegistrationPending(

@@ -9,7 +9,7 @@ from typing import Any
 
 from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile
 from pydantic import BaseModel, EmailStr, Field, field_validator
-from sqlalchemy import desc, func, select
+from sqlalchemy import Integer, desc, func, select
 from sqlalchemy.orm import Session
 
 from app.core.deps import get_db
@@ -68,20 +68,21 @@ def _clean_link(value: str | None) -> str | None:
 class ScholarshipPatch(BaseModel):
     title: str | None = Field(default=None, max_length=500)
     owner_id: int | None = None
+    university_name: str | None = Field(default=None, max_length=500)
     host_country: str | None = Field(default=None, max_length=120)
-    university_name: str | None = Field(default=None, max_length=240)
-    application_url: str | None = None
-    level: str | None = Field(default=None, max_length=40)
-    scholarship_type: str | None = Field(default=None, max_length=80)
+    application_url: str | None = Field(default=None, max_length=2000)
+    level: str | None = Field(default=None, max_length=80)
+    scholarship_type: str | None = Field(default=None, max_length=120)
     ielts_required: bool | None = None
-    ielts_band: str | None = Field(default=None, max_length=20)
+    ielts_band: str | None = Field(default=None, max_length=40)
     ielts_tier: int | None = Field(default=None, ge=0, le=3)
     deadline_date: date | None = None
-    deadline_kind: str | None = Field(default=None, pattern="^(fixed|anytime|unspecified|rolling)$")
+    deadline_kind: str | None = Field(default=None, max_length=30)
     fields_list: list[str] | None = None
     is_active: bool | None = None
     description_text: str | None = None
     source_data: dict[str, Any] | None = None
+    source_file: str | None = Field(default=None, max_length=255)
 
     @field_validator("application_url")
     @classmethod
@@ -105,22 +106,23 @@ class ScholarshipCreate(BaseModel):
     scholarship_id: str = Field(min_length=1, max_length=80)
     title: str = Field(min_length=1, max_length=500)
     owner_id: int | None = None
-    university_name: str | None = Field(default=None, max_length=240)
+    university_name: str | None = Field(default=None, max_length=500)
     host_country: str | None = Field(default=None, max_length=120)
-    level: str | None = Field(default=None, max_length=40)
-    scholarship_type: str | None = Field(default=None, max_length=80)
+    application_url: str | None = Field(default=None, max_length=2000)
+    level: str | None = Field(default=None, max_length=80)
+    scholarship_type: str | None = Field(default=None, max_length=120)
     ielts_required: bool | None = None
-    ielts_band: str | None = Field(default=None, max_length=20)
+    ielts_band: str | None = Field(default=None, max_length=40)
     ielts_tier: int | None = Field(default=None, ge=0, le=3)
     deadline_date: date | None = None
-    deadline_kind: str | None = Field(default=None, pattern="^(fixed|anytime|unspecified|rolling)$")
+    deadline_kind: str | None = Field(default=None, max_length=30)
     fields_list: list[str] | None = None
     docs_list: list[str] | None = None
-    application_url: str | None = None
-    is_active: bool | None = True
+    is_active: bool | None = None
     description_text: str | None = None
     selection_ratio_percent: float | None = None
     source_data: dict[str, Any] | None = None
+    source_file: str | None = Field(default=None, max_length=255)
 
     @field_validator("application_url")
     @classmethod
@@ -303,6 +305,7 @@ def list_scholarships(
     host_country: str | None = None,
     is_active: bool | None = None,
     scholarship_type: str | None = None,
+    source_file: str | None = None,
     sort: str | None = None,
     order: str | None = None,
     db: Session = Depends(get_db),
@@ -321,6 +324,10 @@ def list_scholarships(
         query = query.where(Scholarship.is_active.is_(is_active))
     if scholarship_type:
         query = query.where(Scholarship.scholarship_type == scholarship_type)
+    if source_file == "__none__":
+        query = query.where(func.coalesce(Scholarship.source_file, "") == "")
+    elif source_file:
+        query = query.where(Scholarship.source_file == source_file)
 
     sort_key = sort or "title"
     direction = desc if (order or "asc").lower() == "desc" else lambda x: x
@@ -341,6 +348,29 @@ def list_scholarships(
         "page": page,
         "page_size": page_size,
     }
+
+
+@router.get("/scholarships/import-sources")
+def list_scholarship_import_sources(db: Session = Depends(get_db), admin: User = Depends(require_admin)) -> list[dict]:
+    source_key = func.coalesce(func.nullif(Scholarship.source_file, ""), "__legacy__")
+    rows = db.execute(
+        select(
+            source_key.label("source"),
+            func.count(Scholarship.scholarship_id),
+            func.sum(func.cast(Scholarship.is_active.is_(True), Integer)),
+        )
+        .group_by(source_key)
+        .order_by(desc(func.count(Scholarship.scholarship_id)))
+    ).all()
+    return [
+        {
+            "source_file": None if source == "__legacy__" else source,
+            "label": "Legacy / no source file" if source == "__legacy__" else source,
+            "total": int(total or 0),
+            "active": int(active or 0),
+        }
+        for source, total, active in rows
+    ]
 
 
 @router.post("/scholarships")
@@ -376,6 +406,7 @@ def create_scholarship(
         description_text=payload.description_text,
         selection_ratio_percent=payload.selection_ratio_percent,
         source_data=payload.source_data or {},
+        source_file=payload.source_file,
         search_text=" ".join(
             (payload.title, payload.university_name or "", payload.description_text or "")
         ).lower(),
@@ -425,6 +456,7 @@ def update_scholarship(
         "fields_list",
         "is_active",
         "description_text",
+        "source_file",
     ):
         if key in changes:
             setattr(item, key, changes.pop(key))
@@ -631,7 +663,7 @@ async def dry_run_import_scholarships(
         csv_path = Path(directory) / "upload.csv"
         csv_path.write_bytes(content)
         map_report = import_country_map(db, map_path, commit=False)
-        report = import_csv(db, csv_path, map_path, dry_run=True)
+        report = import_csv(db, csv_path, map_path, dry_run=True, source_file=file.filename)
     return {"country_map": map_report, "import": report}
 
 
@@ -655,7 +687,7 @@ async def import_scholarships(
         csv_path = Path(directory) / "upload.csv"
         csv_path.write_bytes(content)
         map_report = import_country_map(db, map_path)
-        report = import_csv(db, csv_path, map_path)
+        report = import_csv(db, csv_path, map_path, source_file=file.filename)
     log_audit(
         db,
         actor=admin,
@@ -667,6 +699,101 @@ async def import_scholarships(
         commit=True,
     )
     return {"country_map": map_report, "import": report}
+
+
+class ImportSourceAction(BaseModel):
+    source: str = Field(min_length=1, max_length=255)
+    action: str = Field(pattern="^(deactivate|activate|delete)$")
+
+
+def _source_query(source: str):
+    if source == "__legacy__":
+        return func.coalesce(Scholarship.source_file, "") == ""
+    return Scholarship.source_file == source
+
+
+@router.post("/scholarships/import-sources")
+def manage_scholarship_import_source(
+    payload: ImportSourceAction,
+    request: Request,
+    db: Session = Depends(get_db),
+    admin: User = Depends(require_admin),
+) -> dict:
+    source = payload.source
+    query = select(Scholarship).where(_source_query(source))
+    items = list(db.scalars(query).all())
+    if not items:
+        raise HTTPException(
+            status_code=404,
+            detail="Import source not found",
+            headers={"X-Error-Code": "SOURCE_NOT_FOUND"},
+        )
+
+    ids = [item.scholarship_id for item in items]
+    blocked: list[str] = []
+    if payload.action == "delete":
+        saved_ids = {
+            row[0]
+            for row in db.execute(
+                select(SavedScholarship.scholarship_id).where(SavedScholarship.scholarship_id.in_(ids))
+            ).all()
+        }
+        app_ids = {
+            row[0]
+            for row in db.execute(select(Application.scholarship_id).where(Application.scholarship_id.in_(ids))).all()
+        }
+        blocked = sorted(saved_ids | app_ids)
+        for item in items:
+            if item.scholarship_id in blocked:
+                continue
+            before = _scholarship_audit_snapshot(item)
+            log_audit(
+                db,
+                actor=admin,
+                action="scholarship.delete",
+                entity="scholarship",
+                entity_id=item.scholarship_id,
+                before=before,
+                ip=request_ip(request),
+            )
+            db.delete(item)
+    else:
+        active = payload.action == "activate"
+        for item in items:
+            if item.is_active == active:
+                continue
+            before = _scholarship_audit_snapshot(item)
+            item.is_active = active
+            log_audit(
+                db,
+                actor=admin,
+                action=f"scholarship.{'activate' if active else 'deactivate'}",
+                entity="scholarship",
+                entity_id=item.scholarship_id,
+                before=before,
+                after=_scholarship_audit_snapshot(item),
+                ip=request_ip(request),
+            )
+
+    db.commit()
+    affected = [item.scholarship_id for item in items if item.scholarship_id not in blocked]
+    log_audit(
+        db,
+        actor=admin,
+        action=f"scholarship_source.{payload.action}",
+        entity="scholarship_source",
+        entity_id=source,
+        after={"source": source, "total": len(items), "affected": len(affected), "blocked": len(blocked)},
+        ip=request_ip(request),
+    )
+    db.commit()
+    return {
+        "action": payload.action,
+        "source": source,
+        "total": len(items),
+        "affected": len(affected),
+        "blocked": blocked,
+    }
 
 
 @router.get("/universities/unmapped")
@@ -811,7 +938,8 @@ def list_users(
                 "is_active": item.is_active,
                 "is_verified": item.is_verified,
                 "plan": item.plan,
-                "created_at": item.created_at,
+                "created_at": item.created_at.isoformat() if item.created_at else None,
+                "last_login_at": item.last_login_at.isoformat() if item.last_login_at else None,
             }
             for item in users
         ],
@@ -973,6 +1101,7 @@ def get_user_detail(
         "plan": user.plan,
         "plan_expires_at": user.plan_expires_at.isoformat() if user.plan_expires_at else None,
         "created_at": user.created_at.isoformat() if user.created_at else None,
+        "last_login_at": user.last_login_at.isoformat() if user.last_login_at else None,
         "last_login": user.last_login_at.isoformat() if user.last_login_at else None,
         "profile": {
             "onboarding_step": profile.onboarding_step if profile else None,
@@ -1668,13 +1797,15 @@ def _scholarship_audit_snapshot(item: Scholarship) -> dict:
 
 
 def _admin_scholarship(item: Scholarship) -> dict:
+    source = item.source_data or {}
     return {
         "scholarship_id": item.scholarship_id,
         "owner_id": item.owner_id,
         "title": item.title,
         "university_name": item.university_name,
         "host_country": item.host_country,
-        "application_url": item.application_url,
+        "application_url": item.application_url or _clean_http_url(str(source.get("application_url") or "")),
+        "source_file": item.source_file,
         "level": item.level,
         "scholarship_type": item.scholarship_type,
         "is_active": item.is_active,

@@ -53,6 +53,7 @@ def _public_scholarship(item: Scholarship) -> dict:
         "title": item.title,
         "university_name": item.university_name,
         "host_country": item.host_country,
+        "application_url": item.application_url,
         "level": item.level,
         "scholarship_type": item.scholarship_type,
         "ielts_tier": item.ielts_tier,

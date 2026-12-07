@@ -156,7 +156,12 @@ export async function apiFetch<T>(path: string, init: RequestInit = {}, retry = 
     const token = await ensureCsrfToken();
     if (token) headers.set(CSRF_HEADER, token);
   }
-  const response = await fetch(`${API_URL}${path}`, { ...init, headers, credentials: "include" });
+  const response = await fetch(`${API_URL}${path}`, {
+    ...init,
+    headers,
+    credentials: "include",
+    cache: init.cache ?? "no-store",
+  });
   if (response.status === 401 && !path.startsWith("/api/auth/")) {
     if (retry) {
       const refreshStatus = await refreshSession();

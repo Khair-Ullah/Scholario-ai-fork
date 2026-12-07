@@ -111,6 +111,67 @@ def test_admin_can_upload_csv_and_get_import_report(client: TestClient) -> None:
     assert response.status_code == 200
     assert response.json()["import"]["rows_read"] == 1
     assert response.json()["import"]["inserted"] == 1
+    assert response.json()["import"]["source_file"] == "scholarships.csv"
+
+    sources = client.get("/api/admin/scholarships/import-sources")
+    assert sources.status_code == 200
+    assert any(item["source_file"] == "scholarships.csv" and item["total"] == 1 for item in sources.json())
+
+
+def test_admin_can_hide_and_show_csv_import_source(client: TestClient) -> None:
+    client.post("/api/auth/admin/login", json={"email": "admin@example.com", "password": "admin-password-123"})
+    buffer = io.StringIO()
+    writer = csv.DictWriter(
+        buffer,
+        fieldnames=[
+            "scholarship_id",
+            "title",
+            "university_name",
+            "IELTS_required",
+            "IELTS_band_recommendation",
+            "application_url",
+        ],
+    )
+    writer.writeheader()
+    writer.writerow(
+        {
+            "scholarship_id": "CSV-SOURCE-1",
+            "title": "CSV Source Award",
+            "university_name": "Source University",
+            "IELTS_required": "False",
+            "application_url": "https://example.org/csv-source-apply",
+        }
+    )
+    uploaded = client.post(
+        "/api/admin/scholarships/import-csv",
+        files={"file": ("source.csv", buffer.getvalue(), "text/csv")},
+    )
+    assert uploaded.status_code == 200
+
+    listed = client.get("/api/admin/scholarships?source_file=source.csv")
+    item = listed.json()["items"][0]
+    assert item["source_file"] == "source.csv"
+    assert item["application_url"] == "https://example.org/csv-source-apply"
+    assert client.get("/api/scholarships?q=CSV%20Source%20Award").json()["total"] >= 1
+
+    hidden = client.post(
+        "/api/admin/scholarships/import-sources",
+        json={"source": "source.csv", "action": "deactivate"},
+    )
+    assert hidden.status_code == 200
+    assert hidden.json()["affected"] == 1
+    assert client.get("/api/scholarships?q=CSV%20Source%20Award").json()["total"] == 0
+
+    sources = client.get("/api/admin/scholarships/import-sources").json()
+    assert next(item for item in sources if item["source_file"] == "source.csv")["active"] == 0
+
+    shown = client.post(
+        "/api/admin/scholarships/import-sources",
+        json={"source": "source.csv", "action": "activate"},
+    )
+    assert shown.status_code == 200
+    assert shown.json()["affected"] == 1
+    assert client.get("/api/scholarships?q=CSV%20Source%20Award").json()["total"] >= 1
 
 
 def test_stats_v2_returns_operational_metrics(client: TestClient) -> None:
@@ -271,6 +332,7 @@ def test_user_list_filters_counts_and_detail(client: TestClient) -> None:
     assert listed.json()["total"] == 1
     assert listed.json()["counts"]["admins"] == 1
     assert all(item["role"] == "super_admin" for item in listed.json()["items"])
+    assert listed.json()["items"][0]["last_login_at"] is not None
 
     all_users = client.get("/api/admin/users")
     assert all_users.json()["counts"]["total"] >= 1
@@ -281,6 +343,8 @@ def test_user_list_filters_counts_and_detail(client: TestClient) -> None:
     assert body["email"] == "admin@example.com"
     assert "stats" in body and "sessions" in body and "profile" in body
     assert body["stats"]["saved"] >= 0
+    assert body["last_login_at"] is not None
+    assert body["stats"]["last_login_at"] is not None
 
     pro_filter = client.get("/api/admin/users?plan=free")
     assert all(item["plan"] == "free" for item in pro_filter.json()["items"])
@@ -302,6 +366,7 @@ def test_admin_can_delete_user_and_self_delete_is_blocked(client: TestClient) ->
     listed = client.get("/api/admin/users?q=delete-me@example.com")
     assert listed.status_code == 200
     target = next(item for item in listed.json()["items"] if item["email"] == "delete-me@example.com")
+    assert target["last_login_at"] is not None
 
     deleted = client.delete(f"/api/admin/users/{target['id']}")
     assert deleted.status_code == 200

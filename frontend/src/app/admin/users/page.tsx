@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { RefreshCcw, Search, ShieldCheck, Trash, Trash2 } from "lucide-react";
 import { PageHeader } from "@/admin/components/PageHeader";
 import { Drawer } from "@/admin/components/Drawer";
@@ -39,8 +39,8 @@ export default function AdminUsersPage() {
   const [toast, setToast] = useState("");
   const [error, setError] = useState("");
 
-  async function load(nextPage = page, term = query, currentPlan = plan) {
-    setLoading(true);
+  const load = useCallback(async (nextPage: number, term: string, currentPlan: string, silent = false) => {
+    if (!silent) setLoading(true);
     setError("");
     try {
       const result = await adminApi.listUsers({
@@ -56,31 +56,40 @@ export default function AdminUsersPage() {
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Could not load users.");
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
-  }
+  }, []);
 
-useEffect(() => {
+  useEffect(() => {
     let active = true;
     adminApi
       .listUsers({ q: "", page: 1, page_size: PAGE_SIZE, plan: "" })
       .then((result) => {
-        if (active) {
-          setUsers(result.items);
-          setTotal(result.total ?? 0);
-          setCounts(result.counts ?? { total: 0, pro: 0, disabled: 0, admins: 0 });
-          setPage(result.page);
-        }
+        if (!active) return;
+        setUsers(result.items);
+        setTotal(result.total ?? 0);
+        setCounts(result.counts ?? { total: 0, pro: 0, disabled: 0, admins: 0 });
+        setPage(result.page);
       })
       .catch((cause) => {
-        if (active) {
-          setError(cause instanceof Error ? cause.message : "Could not load users.");
-        }
+        if (active) setError(cause instanceof Error ? cause.message : "Could not load users.");
       });
     return () => {
       active = false;
     };
   }, []);
+
+  useEffect(() => {
+    const refresh = () => {
+      if (document.visibilityState === "visible") void load(page, query, plan, true);
+    };
+    const interval = window.setInterval(refresh, 30000);
+    window.addEventListener("focus", refresh);
+    return () => {
+      window.clearInterval(interval);
+      window.removeEventListener("focus", refresh);
+    };
+  }, [load, page, query, plan]);
 
   async function update(user: AdminUser, patch: Partial<AdminUser>) {
     setError("");
@@ -89,6 +98,7 @@ useEffect(() => {
       setUsers((current) => current.map((item) => (item.id === user.id ? { ...item, ...saved } : item)));
       if (detail?.id === user.id) setDetail({ ...detail, ...saved });
       setToast(`Updated ${user.email}.`);
+      void load(page, query, plan, true);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Could not update account.");
     }
@@ -139,7 +149,7 @@ useEffect(() => {
       setToast(`Deleted ${result.email}.`);
       setConfirmAction(null);
       setDeleteTarget(null);
-      await load(nextPage);
+      await load(nextPage, query, plan);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Could not delete account.");
     } finally {
@@ -205,7 +215,7 @@ useEffect(() => {
     },
     {
       key: "actions",
-      label: "",
+      label: "Actions",
       header: "admin-th-end",
       render: (user) => (
         <span className="admin-row-actions">
@@ -217,7 +227,7 @@ useEffect(() => {
               setConfirmAction("delete");
             }}
           >
-            <Trash2 size={13} />
+            <Trash2 size={13} /> Delete
           </button>
         </span>
       ),
@@ -266,6 +276,14 @@ useEffect(() => {
             <option value="pro">Pro</option>
           </select>
         </label>
+        <button
+          type="button"
+          className="admin-outline"
+          disabled={loading}
+          onClick={() => void load(page, query, plan)}
+        >
+          <RefreshCcw size={14} /> Refresh
+        </button>
       </div>
       <DataTable
         columns={columns}
@@ -278,10 +296,10 @@ useEffect(() => {
               {total.toLocaleString()} accounts · page {page} of {pages}
             </span>
             <span>
-              <button disabled={page <= 1} onClick={() => void load(page - 1)}>
+              <button disabled={page <= 1} onClick={() => void load(page - 1, query, plan)}>
                 Previous
               </button>
-              <button disabled={page >= pages} onClick={() => void load(page + 1)}>
+              <button disabled={page >= pages} onClick={() => void load(page + 1, query, plan)}>
                 Next
               </button>
             </span>
@@ -315,6 +333,20 @@ useEffect(() => {
               <span>Verified</span>
               <strong>{detail.is_verified ? "Yes" : "No"}</strong>
             </div>
+
+            <section className="admin-box">
+              <h3>Delete account</h3>
+              <p className="admin-thumb">Permanently delete this account and its student data.</p>
+              <button
+                className="admin-btn danger"
+                onClick={() => {
+                  setDeleteTarget(detail);
+                  setConfirmAction("delete");
+                }}
+              >
+                <Trash2 size={14} /> Delete account
+              </button>
+            </section>
 
             <section className="admin-box">
               <h3>Activity</h3>
@@ -388,19 +420,6 @@ useEffect(() => {
               </button>
             </section>
 
-            <section className="admin-box">
-              <h3>Danger zone</h3>
-              <p className="admin-thumb">Permanently delete this account and its student data.</p>
-              <button
-                className="admin-btn danger"
-                onClick={() => {
-                  setDeleteTarget(detail);
-                  setConfirmAction("delete");
-                }}
-              >
-                <Trash2 size={14} /> Delete account
-              </button>
-            </section>
           </div>
         )}
       </Drawer>

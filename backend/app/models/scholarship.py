@@ -39,3 +39,4 @@ class Scholarship(Base):
     description_text: Mapped[str | None] = mapped_column(Text)
     search_text: Mapped[str] = mapped_column(Text, default="", nullable=False)
     source_data: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict, nullable=False)
+    source_file: Mapped[str | None] = mapped_column(String(255), index=True)

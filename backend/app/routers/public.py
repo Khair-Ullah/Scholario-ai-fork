@@ -1,5 +1,3 @@
-import time
-
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, EmailStr, Field
 from sqlalchemy import func, select
@@ -12,11 +10,6 @@ from app.services.email import send_contact_message
 
 router = APIRouter(prefix="/api/public", tags=["public"])
 
-_CACHE_TTL_SECONDS = 120.0
-_stats_cache: tuple[float, dict] | None = None
-_featured_cache: tuple[float, dict] | None = None
-
-
 def _featured_card(item: Scholarship) -> dict:
     source = item.source_data or {}
     return {
@@ -24,6 +17,7 @@ def _featured_card(item: Scholarship) -> dict:
         "title": item.title,
         "university_name": item.university_name,
         "host_country": item.host_country,
+        "application_url": item.application_url,
         "level": item.level,
         "scholarship_type": item.scholarship_type,
         "ielts_tier": item.ielts_tier,
@@ -37,11 +31,6 @@ def _featured_card(item: Scholarship) -> dict:
 
 @router.get("/stats")
 def public_stats(db: Session = Depends(get_db)) -> dict:
-    global _stats_cache
-    now = time.monotonic()
-    if _stats_cache and now - _stats_cache[0] < _CACHE_TTL_SECONDS:
-        return _stats_cache[1]
-
     active = Scholarship.is_active.is_(True)
     scholarship_count = db.scalar(select(func.count()).select_from(Scholarship).where(active)) or 0
     universities = (
@@ -65,32 +54,23 @@ def public_stats(db: Session = Depends(get_db)) -> dict:
         )
         or 0
     )
-    payload = {
+    return {
         "scholarships": scholarship_count,
         "universities": universities,
         "countries": countries,
         "data_label": "Curated scholarship catalogue",
     }
-    _stats_cache = (now, payload)
-    return payload
 
 
 @router.get("/featured")
 def public_featured(db: Session = Depends(get_db)) -> dict:
-    global _featured_cache
-    now = time.monotonic()
-    if _featured_cache and now - _featured_cache[0] < _CACHE_TTL_SECONDS:
-        return _featured_cache[1]
-
     rows = db.scalars(
         select(Scholarship)
         .where(Scholarship.is_active.is_(True))
         .order_by(Scholarship.selection_ratio_percent.desc().nullslast(), Scholarship.title)
         .limit(3)
     ).all()
-    payload = {"items": [_featured_card(item) for item in rows]}
-    _featured_cache = (now, payload)
-    return payload
+    return {"items": [_featured_card(item) for item in rows]}
 
 
 class ContactRequest(BaseModel):
