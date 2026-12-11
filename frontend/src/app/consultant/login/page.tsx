@@ -99,9 +99,6 @@ export default function ConsultantLoginPage() {
             <ArrowRight size={15} />
           </button>
         </form>
-        <p className="admin-login-alt">
-          Platform administrator? <Link href="/admin/login">Super admin sign in</Link>
-        </p>
       </section>
     </main>
   );
