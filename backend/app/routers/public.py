@@ -1,14 +1,25 @@
-from fastapi import APIRouter, Depends, HTTPException, Request
+import asyncio
+import time
+
+from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, EmailStr, Field
 from sqlalchemy import func, select
-from sqlalchemy.orm import Session
+from starlette.concurrency import run_in_threadpool
 
-from app.core.deps import get_db
 from app.core.ratelimit import limiter
+from app.db.session import SessionLocal
 from app.models import Scholarship
 from app.services.email import send_contact_message
 
 router = APIRouter(prefix="/api/public", tags=["public"])
+
+_STATS_TTL_SECONDS = 120
+_stats_cache: dict[str, object] = {"expires": 0.0, "value": None}
+_featured_cache: dict[str, object] = {"expires": 0.0, "value": None}
+_stats_lock = asyncio.Lock()
+_featured_lock = asyncio.Lock()
+_stats_refreshing = False
+_featured_refreshing = False
 
 def _featured_card(item: Scholarship) -> dict:
     source = item.source_data or {}
@@ -29,48 +40,120 @@ def _featured_card(item: Scholarship) -> dict:
     }
 
 
+def _compute_stats() -> dict:
+    db = SessionLocal()
+    try:
+        active = Scholarship.is_active.is_(True)
+        scholarship_count = db.scalar(select(func.count()).select_from(Scholarship).where(active)) or 0
+        universities = (
+            db.scalar(
+                select(func.count(func.distinct(Scholarship.university_name))).where(
+                    active,
+                    Scholarship.university_name.is_not(None),
+                    Scholarship.university_name != "",
+                )
+            )
+            or 0
+        )
+        countries = (
+            db.scalar(
+                select(func.count(func.distinct(Scholarship.host_country))).where(
+                    active,
+                    Scholarship.host_country.is_not(None),
+                    Scholarship.host_country != "",
+                    Scholarship.host_country != "Unknown",
+                )
+            )
+            or 0
+        )
+        return {
+            "scholarships": scholarship_count,
+            "universities": universities,
+            "countries": countries,
+            "data_label": "Curated scholarship catalogue",
+        }
+    finally:
+        db.close()
+
+
+async def _refresh_stats() -> None:
+    global _stats_refreshing
+    async with _stats_lock:
+        if _stats_refreshing:
+            return
+        _stats_refreshing = True
+    try:
+        value = await run_in_threadpool(_compute_stats)
+        _stats_cache["value"] = value
+        _stats_cache["expires"] = time.monotonic() + _STATS_TTL_SECONDS
+    finally:
+        _stats_refreshing = False
+
+
 @router.get("/stats")
-def public_stats(db: Session = Depends(get_db)) -> dict:
-    active = Scholarship.is_active.is_(True)
-    scholarship_count = db.scalar(select(func.count()).select_from(Scholarship).where(active)) or 0
-    universities = (
-        db.scalar(
-            select(func.count(func.distinct(Scholarship.university_name))).where(
-                active,
-                Scholarship.university_name.is_not(None),
-                Scholarship.university_name != "",
-            )
-        )
-        or 0
-    )
-    countries = (
-        db.scalar(
-            select(func.count(func.distinct(Scholarship.host_country))).where(
-                active,
-                Scholarship.host_country.is_not(None),
-                Scholarship.host_country != "",
-                Scholarship.host_country != "Unknown",
-            )
-        )
-        or 0
-    )
-    return {
-        "scholarships": scholarship_count,
-        "universities": universities,
-        "countries": countries,
-        "data_label": "Curated scholarship catalogue",
-    }
+async def public_stats() -> dict:
+    now = time.monotonic()
+    cached = _stats_cache.get("value")
+    if cached is not None and now < float(_stats_cache["expires"]):
+        return cached  # type: ignore[return-value]
+    if cached is not None:
+        asyncio.create_task(_refresh_stats())
+        return cached  # type: ignore[return-value]
+    async with _stats_lock:
+        cached = _stats_cache.get("value")
+        if cached is not None:
+            return cached  # type: ignore[return-value]
+        value = await run_in_threadpool(_compute_stats)
+        _stats_cache["value"] = value
+        _stats_cache["expires"] = time.monotonic() + _STATS_TTL_SECONDS
+        return value
+
+
+def _compute_featured() -> dict:
+    db = SessionLocal()
+    try:
+        rows = db.scalars(
+            select(Scholarship)
+            .where(Scholarship.is_active.is_(True))
+            .order_by(Scholarship.selection_ratio_percent.desc().nullslast(), Scholarship.title)
+            .limit(3)
+        ).all()
+        return {"items": [_featured_card(item) for item in rows]}
+    finally:
+        db.close()
+
+
+async def _refresh_featured() -> None:
+    global _featured_refreshing
+    async with _featured_lock:
+        if _featured_refreshing:
+            return
+        _featured_refreshing = True
+    try:
+        value = await run_in_threadpool(_compute_featured)
+        _featured_cache["value"] = value
+        _featured_cache["expires"] = time.monotonic() + _STATS_TTL_SECONDS
+    finally:
+        _featured_refreshing = False
 
 
 @router.get("/featured")
-def public_featured(db: Session = Depends(get_db)) -> dict:
-    rows = db.scalars(
-        select(Scholarship)
-        .where(Scholarship.is_active.is_(True))
-        .order_by(Scholarship.selection_ratio_percent.desc().nullslast(), Scholarship.title)
-        .limit(3)
-    ).all()
-    return {"items": [_featured_card(item) for item in rows]}
+async def public_featured() -> dict:
+    now = time.monotonic()
+    cached = _featured_cache.get("value")
+    if cached is not None and now < float(_featured_cache["expires"]):
+        return cached  # type: ignore[return-value]
+    if cached is not None:
+        asyncio.create_task(_refresh_featured())
+        return cached  # type: ignore[return-value]
+    async with _featured_lock:
+        cached = _featured_cache.get("value")
+        if cached is not None:
+            return cached  # type: ignore[return-value]
+        value = await run_in_threadpool(_compute_featured)
+        _featured_cache["value"] = value
+        _featured_cache["expires"] = time.monotonic() + _STATS_TTL_SECONDS
+        return value
 
 
 class ContactRequest(BaseModel):

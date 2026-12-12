@@ -20,6 +20,7 @@ from app.services.entitlements import is_pro
 from app.services.settings import get_settings
 
 logger = logging.getLogger(__name__)
+CHAT_RATE_LIMIT = os.getenv("AI_CHAT_RATE_LIMIT", "20/minute")
 
 
 def _require_ai_enabled(db: Session = Depends(get_db)) -> None:
@@ -58,7 +59,7 @@ router = APIRouter(prefix="/api/ai", tags=["AI tools"], dependencies=[Depends(_r
 
 
 @router.get("/sessions")
-@limiter.limit("20/minute")
+@limiter.limit(CHAT_RATE_LIMIT)
 def list_sessions(
     request: Request, db: Session = Depends(get_db), user: User = Depends(get_current_user)
 ) -> list[dict]:
@@ -72,7 +73,7 @@ def list_sessions(
 
 
 @router.get("/sessions/{session_id}")
-@limiter.limit("20/minute")
+@limiter.limit(CHAT_RATE_LIMIT)
 def get_session(
     session_id: int, request: Request, db: Session = Depends(get_db), user: User = Depends(get_current_user)
 ) -> dict:
@@ -93,7 +94,7 @@ def get_session(
 
 
 @router.post("/chat")
-@limiter.limit("20/minute")
+@limiter.limit(CHAT_RATE_LIMIT)
 def chat(
     payload: ChatRequest, request: Request, db: Session = Depends(get_db), user: User = Depends(get_current_user)
 ) -> dict:
@@ -139,7 +140,7 @@ def chat(
 
 
 @router.post("/sop-review")
-@limiter.limit("20/minute")
+@limiter.limit(CHAT_RATE_LIMIT)
 def review_sop(
     payload: SopReviewRequest, request: Request, db: Session = Depends(get_db), user: User = Depends(get_current_user)
 ) -> dict:
@@ -150,7 +151,7 @@ def review_sop(
 
 
 @router.post("/improve-text")
-@limiter.limit("20/minute")
+@limiter.limit(CHAT_RATE_LIMIT)
 def improve_text(
     payload: ImproveTextRequest, request: Request, db: Session = Depends(get_db), user: User = Depends(get_current_user)
 ) -> dict[str, str]:
@@ -161,7 +162,7 @@ def improve_text(
 
 
 @router.post("/fill-template")
-@limiter.limit("20/minute")
+@limiter.limit(CHAT_RATE_LIMIT)
 def fill_template(
     payload: FillTemplateRequest,
     request: Request,
@@ -191,7 +192,7 @@ def fill_template(
 
 
 @router.post("/explain-scholarship/{scholarship_id}")
-@limiter.limit("20/minute")
+@limiter.limit(CHAT_RATE_LIMIT)
 def explain_scholarship(
     scholarship_id: str, request: Request, db: Session = Depends(get_db), user: User = Depends(get_current_user)
 ) -> dict[str, str]:
@@ -211,7 +212,7 @@ def explain_scholarship(
 
 
 @router.post("/eligibility-check")
-@limiter.limit("20/minute")
+@limiter.limit(CHAT_RATE_LIMIT)
 def eligibility_check(
     scholarship_id: str, request: Request, db: Session = Depends(get_db), user: User = Depends(get_current_user)
 ) -> dict:

@@ -16,6 +16,8 @@ class Scholarship(Base):
         Index("ix_scholarships_deadline_date", "deadline_date"),
         Index("ix_scholarships_scholarship_type", "scholarship_type"),
         Index("ix_scholarships_owner_id", "owner_id"),
+        Index("ix_scholarships_is_active", "is_active"),
+        Index("ix_scholarships_selection_ratio_percent", "selection_ratio_percent"),
     )
 
     scholarship_id: Mapped[str] = mapped_column(String(80), primary_key=True)

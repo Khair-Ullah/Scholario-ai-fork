@@ -18,7 +18,7 @@ services:
   backend:
     build:
       context: ./backend
-    command: sh -c "python -m alembic upgrade head && python -m scripts.seed_templates && exec uvicorn app.main:app --host 0.0.0.0 --port 8000"
+    command: sh -c "python -m alembic upgrade head && python -m scripts.seed_templates && exec uvicorn app.main:app --host 0.0.0.0 --port 8000 --workers ${WEB_CONCURRENCY:-2} --timeout-worker-healthcheck 120 --timeout-keep-alive 30"
     env_file:
       - ./backend/.env
     environment:
@@ -26,6 +26,7 @@ services:
       FRONTEND_ORIGINS: http://localhost:3000
       DATA_DIR: /data
       TRUST_PROXY_HEADERS: "true"
+      AI_CHAT_RATE_LIMIT: ${AI_CHAT_RATE_LIMIT:-20/minute}
     ports:
       - "8000:8000"
     volumes:
