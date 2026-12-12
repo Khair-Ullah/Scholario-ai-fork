@@ -70,3 +70,4 @@
 - k6 uses `host.docker.internal:8000` to reach host-mapped backend.
 - Internal-network variant: `docker run --rm -i --network scholario-ai_default ... -e BASE_URL=http://backend:8000`.
 - Backend start takes ~150-190s on this machine because `importlib.metadata.entry_points()` takes ~12s per process (slow container FS).
+- Backend tests (`docker exec scholario-ai-backend-1 python -m pytest -q`) are slow here (~45s import per file). `backend/.env` sets `REQUIRE_EMAIL_VERIFICATION=true`, which breaks register-then-request tests (expect 403, get 401); run with `-e REQUIRE_EMAIL_VERIFICATION=false` (as conftest intends). Verified: `test_admin_routes_reject_students` and `test_ai.py` (3 tests) pass with that override.

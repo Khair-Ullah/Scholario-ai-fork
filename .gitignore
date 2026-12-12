@@ -21,5 +21,6 @@ coverage/
 !backend/data/*.db
 ~$*
 *.tmp
+*.log
 README_top.txt
 
