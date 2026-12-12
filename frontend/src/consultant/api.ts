@@ -117,6 +117,12 @@ export const consultantApi = {
       body: JSON.stringify(body),
     }),
 
+  changePassword: (body: { current_password: string; new_password: string }) =>
+    apiFetch<{ message: string }>("/api/users/me/password", {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
+
   sendAnnouncement: (body: { title: string; body: string; audience: "all" | "pro" | "free"; link?: string }) =>
     apiFetch<{ delivered: number }>("/api/consultant/announcements", { method: "POST", body: JSON.stringify(body) }),
 };

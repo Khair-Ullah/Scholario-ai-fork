@@ -11,6 +11,7 @@ import {
   LayoutDashboard,
   LogOut,
   Menu,
+  Settings,
   UserCircle,
   Users,
   X,
@@ -23,6 +24,7 @@ const consultantLinks = [
   { href: "/consultant/applicants", label: "Applicants", icon: Users },
   { href: "/consultant/warnings", label: "Warnings", icon: AlertTriangle },
   { href: "/consultant/profile", label: "Profile & 2FA", icon: UserCircle },
+  { href: "/consultant/settings", label: "Settings", icon: Settings },
 ];
 
 const labels = Object.fromEntries(consultantLinks.map((link) => [link.href, link.label]));
