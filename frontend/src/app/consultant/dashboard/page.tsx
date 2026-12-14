@@ -363,13 +363,13 @@ export default function ConsultantDashboardPage() {
                 </span>
                 <ArrowRight size={14} />
               </Link>
-              <Link href="/consultant/profile">
+              <Link href="/consultant/settings">
                 <span className="consultant-action-icon green">
                   <UserCircle size={16} />
                 </span>
                 <span>
-                  <strong>Update your profile</strong>
-                  <small>Keep your account details current</small>
+                  <strong>Account settings</strong>
+                  <small>Update your profile, password and 2FA</small>
                 </span>
                 <ArrowRight size={14} />
               </Link>

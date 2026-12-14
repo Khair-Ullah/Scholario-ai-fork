@@ -12,7 +12,6 @@ import {
   LogOut,
   Menu,
   Settings,
-  UserCircle,
   Users,
   X,
 } from "lucide-react";
@@ -23,7 +22,6 @@ const consultantLinks = [
   { href: "/consultant/scholarships", label: "My scholarships", icon: FileSpreadsheet },
   { href: "/consultant/applicants", label: "Applicants", icon: Users },
   { href: "/consultant/warnings", label: "Warnings", icon: AlertTriangle },
-  { href: "/consultant/profile", label: "Profile & 2FA", icon: UserCircle },
   { href: "/consultant/settings", label: "Settings", icon: Settings },
 ];
 
