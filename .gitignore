@@ -24,3 +24,16 @@ coverage/
 *.log
 README_top.txt
 
+
+# Local documents / pitch materials (keep local, do not push)
+KPITB_speach.pdf
+Scholario_KPITB_Pitch.pptx
+Scholario_KPITB_Pitch_2026.pptx
+Scholario_SRS-1-finalized.pdf
+Scholario_SRS.pdf
+Scholario_Speech_Roman_Urdu.pdf
+docs/REQUIREMENTS.pdf
+docs/materials/*.pdf
+docs/materials/*.pptx
+docs/Scholario-Architecture.html
+docs/Scholario-Architecture.pdf
