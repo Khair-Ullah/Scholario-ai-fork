@@ -77,7 +77,7 @@ export default function AdminPaymentsPage() {
 
   return (
     <div className="admin-page">
-      <PageHeader eyebrow="REVENUE & ACCESS" title="Payments" description="Verify manual Easypaisa/JazzCash payments and manage Pro access." />
+      <PageHeader eyebrow="REVENUE & ACCESS" title="Payments" description="Verify manual Easypaisa, JazzCash, and NayaPay payments and manage Pro access." />
       {error && <p className="form-error" role="alert">{error}</p>}
       <Toast text={toast} onHide={() => setToast("")} />
 
@@ -89,17 +89,17 @@ export default function AdminPaymentsPage() {
 
       <section className="admin-box">
         <h3>Payment verification</h3>
-        <p>Review submitted Easypaisa/JazzCash proofs. Approving activates Pro and creates a manual payment ledger row. Rejecting requires a reason.</p>
+        <p>Review submitted Easypaisa, JazzCash, and NayaPay proofs. Approving activates Pro and creates a manual payment ledger row. Rejecting requires a reason.</p>
         <div className="admin-table-wrap">
           <table className="admin-table">
-            <thead><tr><th>User</th><th>Plan</th><th>Amount</th><th>Method</th><th>Reference</th><th>Proof</th><th>Status</th><th>Action</th></tr></thead>
+            <thead><tr><th>User</th><th>Plan</th><th>Expected amount</th><th>Method</th><th>Reference</th><th>Proof</th><th>Status</th><th>Action</th></tr></thead>
             <tbody>
               {manualRequests.map((row) => (
                 <tr key={row.id}>
                   <td><strong>{row.user_name || row.user_email || `User ${row.user_id}`}</strong><div className="admin-thumb">{row.user_email}</div></td>
                   <td>{row.plan_id.replaceAll("_", " ")}</td>
                   <td>{formatMoney(row.expected_amount, row.currency)}</td>
-                  <td>{row.payment_method}<div className="admin-thumb">{row.sender_name} / {row.sender_phone}</div></td>
+                  <td>{row.payment_method.charAt(0).toUpperCase() + row.payment_method.slice(1)}<div className="admin-thumb">{row.sender_name} / {row.sender_phone}</div></td>
                   <td><span className="admin-thumb">{row.transaction_reference || "-"}</span></td>
                   <td><a className="admin-btn" href={row.proof_url} target="_blank" rel="noreferrer"><Eye size={14} />View</a></td>
                   <td><strong>{row.status}</strong>{row.rejection_reason && <div className="admin-thumb">{row.rejection_reason}</div>}</td>

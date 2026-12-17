@@ -32,7 +32,30 @@ PLAN_CATALOG: dict[str, dict[str, Any]] = {
     },
 }
 
+MANUAL_PLAN_CATALOG: dict[str, dict[str, Any]] = {
+    "pro_monthly": {
+        "id": "pro_monthly",
+        "name": "Pro Monthly",
+        "days": 31,
+        "amount": 500,
+        "currency": "PKR",
+    },
+    "pro_yearly": {
+        "id": "pro_yearly",
+        "name": "Pro Yearly",
+        "days": 365,
+        "amount": 1000,
+        "currency": "PKR",
+    },
+}
+
 FREE_FEATURES = ["30 matched opportunities", "5 saved documents", "Basic application tools"]
+
+
+def get_manual_plan(plan_id: str | None) -> dict[str, Any] | None:
+    if not plan_id:
+        return None
+    return MANUAL_PLAN_CATALOG.get(plan_id)
 
 
 def get_plan(plan_id: str | None) -> dict[str, Any] | None:

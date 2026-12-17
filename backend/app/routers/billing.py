@@ -23,8 +23,8 @@ from app.models import (
 )
 from app.services.entitlements import is_pro
 from app.services.payment_proofs import delete_proof_file, resolve_proof_path, validate_and_store_payment_proof
-from app.services.pro_access import FREE_FEATURES, PLAN_CATALOG, get_plan
-from app.services.settings import get_settings
+from app.services.pro_access import FREE_FEATURES, MANUAL_PLAN_CATALOG, PLAN_CATALOG, get_plan
+from app.services.settings import MANUAL_METHOD_IDS, get_settings
 
 router = APIRouter(prefix="/api/billing", tags=["billing"])
 
@@ -75,22 +75,15 @@ def _manual_enabled(db: Session) -> bool:
 
 def _manual_plan_config(db: Session, plan_id: str) -> dict:
     plan = get_plan(plan_id)
-    if plan is None:
+    trusted = MANUAL_PLAN_CATALOG.get(plan_id)
+    if plan is None or trusted is None:
         raise HTTPException(status_code=400, detail="Unknown plan", headers={"X-Error-Code": "PLAN_UNKNOWN"})
-    manual = _manual_settings(db)["manual"]
-    plans = manual.get("plans") if isinstance(manual.get("plans"), dict) else {}
-    override = plans.get(plan_id) if isinstance(plans.get(plan_id), dict) else {}
-    amount = override.get("amount", 1500 if plan_id == "pro_monthly" else 12000)
-    currency = str(override.get("currency") or manual.get("currency") or "PKR").upper()
-    try:
-        amount_value = float(amount)
-    except (TypeError, ValueError):
-        amount_value = 1500.0 if plan_id == "pro_monthly" else 12000.0
     return {
         "id": plan_id,
-        "name": plan["name"],
-        "amount": amount_value,
-        "currency": currency,
+        "name": str(trusted["name"]),
+        "amount": float(trusted["amount"]),
+        "currency": str(trusted["currency"]),
+        "days": int(trusted["days"]),
         "interval": plan["interval"],
         "features": plan["features"],
     }
@@ -394,16 +387,18 @@ def manual_payment_config(db: Session = Depends(get_db), user: User = Depends(ge
         if not isinstance(method, dict):
             continue
         method_id = str(method.get("id") or "").strip().lower()
-        if method_id not in {"easypaisa", "jazzcash"}:
+        if method_id not in MANUAL_METHOD_IDS or not bool(method.get("enabled", True)):
             continue
         enabled_methods.append(
             {
                 "id": method_id,
                 "label": str(method.get("label") or method_id.title()),
+                "logo_url": str(method.get("logo_url") or f"/images/payment-methods/{method_id}.png"),
                 "account_title": str(method.get("account_title") or ""),
                 "account_number": str(method.get("account_number") or ""),
                 "instructions": str(method.get("instructions") or ""),
-                "enabled": bool(method.get("enabled", True)),
+                "qr_image": str(method.get("qr_image") or ""),
+                "enabled": True,
             }
         )
     pending = db.scalar(
@@ -459,7 +454,7 @@ def submit_manual_request(
         for item in methods
         if isinstance(item, dict) and bool(item.get("enabled", True))
     }
-    if method not in {"easypaisa", "jazzcash"} or method not in allowed:
+    if method not in MANUAL_METHOD_IDS or method not in allowed:
         raise HTTPException(status_code=400, detail="Select a valid payment method.", headers={"X-Error-Code": "PAYMENT_METHOD_INVALID"})
 
     clean_name = " ".join(sender_name.strip().split())

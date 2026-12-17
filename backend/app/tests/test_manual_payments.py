@@ -11,7 +11,7 @@ from app.core.deps import get_db
 from app.core.security import hash_password
 from app.db.base import Base
 from app.main import app
-from app.models import ManualPaymentRequest, Payment, User
+from app.models import ManualPaymentRequest, Notification, Payment, User
 from app.tests.helpers import apply_csrf
 
 
@@ -23,7 +23,8 @@ def _img_bytes(color=(255, 0, 0), name="proof.png"):
 
 
 @pytest.fixture
-def client():
+def client(tmp_path, monkeypatch):
+    monkeypatch.setenv("DATA_DIR", str(tmp_path))
     engine = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
     Base.metadata.create_all(engine)
     Session = sessionmaker(bind=engine, autoflush=False, expire_on_commit=False)
@@ -94,7 +95,10 @@ def test_manual_config_and_submit_flow(client):
     assert cfg.status_code == 200
     body = cfg.json()
     assert body["enabled"] is True
-    assert {m["id"] for m in body["methods"]} >= {"easypaisa", "jazzcash"}
+    assert {m["id"] for m in body["methods"]} == {"easypaisa", "jazzcash", "nayapay"}
+    assert all(m["logo_url"].startswith("/images/payment-methods/") for m in body["methods"])
+    assert {p["id"]: p["amount"] for p in body["plans"]} == {"pro_monthly": 500, "pro_yearly": 1000}
+    assert all(p["currency"] == "PKR" for p in body["plans"])
     assert body["active_pending_request_id"] is None
 
     res = submit_request(c)
@@ -173,6 +177,10 @@ def test_approve_creates_ledger_and_activates_pro(client):
     assert body["user_plan"] == "pro"
     assert body["payment_reference"] == f"manual_request:{req_id}"
 
+    repeated = admin.post(f"/api/admin/payments/manual-requests/{req_id}/approve", json={"note": "verified"})
+    assert repeated.status_code == 200
+    assert repeated.json().get("already_approved") is True
+
     mine = c.get("/api/billing/manual-requests/me")
     row = [r for r in mine.json() if r["id"] == req_id][0]
     assert row["status"] == "approved"
@@ -191,9 +199,14 @@ def test_approve_creates_ledger_and_activates_pro(client):
         payment = session.scalar(select(Payment).where(Payment.provider == "manual", Payment.provider_ref == f"manual_request:{req_id}"))
         assert payment is not None
         assert payment.plan == "pro_monthly"
+        assert payment.amount == 500
+        assert payment.currency == "PKR"
         user = session.scalar(select(User).where(User.email == "student@example.com"))
         assert user.plan == "pro"
         assert user.plan_expires_at is not None
+        notification = session.scalar(select(Notification).where(Notification.user_id == user.id))
+        assert notification is not None
+        assert notification.kind == "payment_approved"
 
 
 def test_reject_requires_reason_and_does_not_activate(client):
@@ -226,3 +239,49 @@ def test_checkout_is_gated_when_stripe_hidden(client):
     res = c.post("/api/billing/checkout", json={"plan": "pro_monthly"})
     assert res.status_code == 403
     assert res.json()["code"] == "CHECKOUT_DISABLED"
+
+
+def test_nayapay_submission_records_trusted_yearly_price(client):
+    c, Session = client
+    login(c, "student@example.com", "student-password-123")
+    res = submit_request(c, payment_method="nayapay", plan_id="pro_yearly", transaction_reference="NAYA-1")
+    assert res.status_code == 201, res.text
+    row = res.json()["request"]
+    assert row["payment_method"] == "nayapay"
+    assert row["expected_amount"] == 1000
+    assert row["currency"] == "PKR"
+    with Session() as session:
+        item = session.scalar(select(ManualPaymentRequest).where(ManualPaymentRequest.id == row["id"]))
+        assert item.plan_id == "pro_yearly"
+        assert item.expected_amount == 1000
+        assert item.currency == "PKR"
+
+
+def test_disabled_method_is_hidden_and_rejected(client):
+    c, _ = client
+    admin = TestClient(app)
+    apply_csrf(admin)
+    login(admin, "admin@example.com", "admin-password-123", admin=True)
+    patch = admin.patch(
+        "/api/admin/settings",
+        json={"manual_payments": {"methods": [{"id": "nayapay", "enabled": False}]}},
+    )
+    assert patch.status_code == 200, patch.text
+
+    login(c, "student@example.com", "student-password-123")
+    config = c.get("/api/billing/manual-payment/config").json()
+    assert "nayapay" not in {method["id"] for method in config["methods"]}
+    res = submit_request(c, payment_method="nayapay", transaction_reference="NAYA-DISABLED")
+    assert res.status_code == 400
+    assert res.json()["code"] == "PAYMENT_METHOD_INVALID"
+
+
+def test_invalid_and_oversized_proofs_are_rejected(client):
+    c, _ = client
+    login(c, "student@example.com", "student-password-123")
+    invalid = submit_request(c, screenshot=("proof.txt", b"not-an-image", "text/plain"), transaction_reference="FILE-1")
+    assert invalid.status_code == 400
+    assert invalid.json()["code"] == "PROOF_TYPE_INVALID"
+    oversized = submit_request(c, screenshot=("large.png", b"x" * (6 * 1024 * 1024), "image/png"), transaction_reference="FILE-2")
+    assert oversized.status_code == 400
+    assert oversized.json()["code"] == "PROOF_TOO_LARGE"

@@ -1,7 +1,7 @@
 ﻿from datetime import UTC, datetime
 
-from app.services.pro_access import grant_pro_access, plan_expiry
-from app.services.settings import _merge, DEFAULT_SETTINGS
+from app.services.pro_access import MANUAL_PLAN_CATALOG, grant_pro_access, plan_expiry
+from app.services.settings import _merge, DEFAULT_SETTINGS, _normalize_manual_payments
 
 
 class DummyUser:
@@ -34,8 +34,25 @@ def test_grant_pro_access_sets_user_and_returns_before_after():
     assert result["before"]["plan"] == "free"
 
 
+def test_manual_plan_catalog_uses_updated_pkr_prices():
+    assert MANUAL_PLAN_CATALOG["pro_monthly"]["amount"] == 500
+    assert MANUAL_PLAN_CATALOG["pro_monthly"]["days"] == 31
+    assert MANUAL_PLAN_CATALOG["pro_yearly"]["amount"] == 1000
+    assert MANUAL_PLAN_CATALOG["pro_yearly"]["days"] == 365
+    assert all(plan["currency"] == "PKR" for plan in MANUAL_PLAN_CATALOG.values())
+
+
 def test_settings_merge_preserves_manual_payment_methods():
     merged = _merge(DEFAULT_SETTINGS, {"manual_payments": {"currency": "PKR", "reference_required": True}})
-    assert merged["manual_payments"]["currency"] == "PKR"
-    assert merged["manual_payments"]["reference_required"] is True
-    assert len(merged["manual_payments"]["methods"]) == 2
+    normalized = _normalize_manual_payments(merged["manual_payments"])
+    assert normalized["currency"] == "PKR"
+    assert normalized["reference_required"] is True
+    assert [method["id"] for method in normalized["methods"]] == ["easypaisa", "jazzcash", "nayapay"]
+    assert all(method["account_title"] == "Khair Ullah" for method in normalized["methods"])
+    assert all(method["account_number"] == "03171960225" for method in normalized["methods"])
+
+
+def test_settings_normalization_replaces_legacy_prices():
+    normalized = _normalize_manual_payments({"plans": {"pro_monthly": {"amount": 1500}, "pro_yearly": {"amount": 12000}}})
+    assert normalized["plans"]["pro_monthly"]["amount"] == 500
+    assert normalized["plans"]["pro_yearly"]["amount"] == 1000
