@@ -148,7 +148,7 @@ export default function AdminPaymentsPage() {
       <section className="admin-box">
         <h3>Payment verification</h3>
         <p>Review submitted Easypaisa, JazzCash, and NayaPay proofs. Approving activates Pro and creates a manual payment ledger row. Rejecting requires a reason.</p>
-        <div className="admin-table-wrap">
+        <div className="admin-table-wrap" role="region" aria-label="Scrollable payment table" tabIndex={0}>
           <table className="admin-table">
             <thead><tr><th>User</th><th>Plan</th><th>Expected amount</th><th>Method</th><th>Reference</th><th>Proof</th><th>Status</th><th>Action</th></tr></thead>
             <tbody>
@@ -205,7 +205,7 @@ export default function AdminPaymentsPage() {
       <section className="admin-box">
         <h3>Payment ledger</h3>
         <p>{revenue.length > 0 ? revenue.map((item) => `${item.count} paid ${item.currency.toUpperCase()} ${item.amount.toFixed(2)}`).join(" • ") : "No completed payments recorded yet."}</p>
-        <div className="admin-table-wrap">
+        <div className="admin-table-wrap" role="region" aria-label="Scrollable payment table" tabIndex={0}>
           <table className="admin-table">
             <thead><tr><th>User</th><th>Provider</th><th>Plan</th><th>Amount</th><th>Status</th><th>Reference</th><th>When</th></tr></thead>
             <tbody>
@@ -228,7 +228,7 @@ export default function AdminPaymentsPage() {
 
       <section className="admin-box">
         <h3>Recent payment activity</h3>
-        <div className="admin-table-wrap">
+        <div className="admin-table-wrap" role="region" aria-label="Scrollable payment table" tabIndex={0}>
           <table className="admin-table">
             <thead><tr><th>Action</th><th>By</th><th>When</th><th>Details</th></tr></thead>
             <tbody>
