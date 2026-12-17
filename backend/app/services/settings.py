@@ -12,11 +12,41 @@ DEFAULT_SETTINGS: dict[str, Any] = {
         "registration_enabled": True,
         "ai_enabled": True,
         "announcements_enabled": True,
+        "stripe_checkout_visible": False,
+        "manual_payments_enabled": True,
     },
     "limits": {
         "free_results": 30,
         "pro_results": 100,
         "free_documents": 5,
+    },
+    "manual_payments": {
+        "currency": "PKR",
+        "instructions": "Send payment to one of the configured accounts, then submit the transaction details and screenshot for verification.",
+        "reference_required": False,
+        "max_upload_mb": 5,
+        "methods": [
+            {
+                "id": "easypaisa",
+                "label": "Easypaisa",
+                "account_title": "",
+                "account_number": "",
+                "instructions": "",
+                "enabled": True,
+            },
+            {
+                "id": "jazzcash",
+                "label": "JazzCash",
+                "account_title": "",
+                "account_number": "",
+                "instructions": "",
+                "enabled": True,
+            },
+        ],
+        "plans": {
+            "pro_monthly": {"amount": 1500, "currency": "PKR"},
+            "pro_yearly": {"amount": 12000, "currency": "PKR"},
+        },
     },
 }
 
@@ -43,9 +73,11 @@ def get_settings(db: Session) -> dict[str, Any]:
 def save_settings(db: Session, payload: dict[str, Any], commit: bool = True) -> dict[str, Any]:
     current = get_settings(db)
     for key, value in payload.items():
-        if key in ("flags", "limits") and isinstance(value, dict):
-            current[key] = {**current.get(key, {}), **value}
-        elif key in DEFAULT_SETTINGS:
+        if key not in DEFAULT_SETTINGS:
+            continue
+        if isinstance(DEFAULT_SETTINGS[key], dict) and isinstance(value, dict):
+            current[key] = _merge(DEFAULT_SETTINGS[key], {**(current.get(key) or {}), **value})
+        else:
             current[key] = value
     for key, value in current.items():
         row = db.get(Setting, key)

@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
@@ -61,6 +61,7 @@ const groups: { label: string; links: ShellLink[] }[] = [
     label: "Account",
     links: [
       { href: "/referral", label: "Referral", icon: UserPlus },
+      { href: "/pro-benefits", label: "My Pro benefits", icon: Sparkles },
       { href: "/billing", label: "Plan & billing", icon: CreditCard },
     ],
   },
@@ -115,6 +116,7 @@ const moreGroups: { label: string; links: ShellLink[] }[] = [
     links: [
       { href: "/notifications", label: "Notifications", icon: Bell },
       { href: "/referral", label: "Referral", icon: UserPlus },
+      { href: "/pro-benefits", label: "My Pro benefits", icon: Sparkles },
       { href: "/billing", label: "Plan & billing", icon: CreditCard },
     ],
   },
@@ -413,3 +415,4 @@ export default function AppShell({
     </div>
   );
 }
+

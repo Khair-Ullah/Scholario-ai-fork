@@ -154,7 +154,8 @@ async function endSession(): Promise<void> {
 
 export async function apiFetch<T>(path: string, init: RequestInit = {}, retry = true): Promise<T> {
   const headers = new Headers(init.headers);
-  if (init.body && !headers.has("Content-Type")) headers.set("Content-Type", "application/json");
+  const isFormData = typeof FormData !== "undefined" && init.body instanceof FormData;
+  if (init.body && !headers.has("Content-Type") && !isFormData) headers.set("Content-Type", "application/json");
   const method = (init.method ?? "GET").toUpperCase();
   if (UNSAFE_METHODS.has(method) && !headers.has(CSRF_HEADER)) {
     const token = await ensureCsrfToken();

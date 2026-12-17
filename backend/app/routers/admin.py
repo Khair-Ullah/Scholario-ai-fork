@@ -16,12 +16,16 @@ from app.core.deps import get_db
 from app.core.permissions import ROLE_CONSULTANT, ROLE_SUPER_ADMIN, require_super_admin
 from app.core.security import hash_password
 from app.models import (
+    MANUAL_PAYMENT_APPROVED,
+    MANUAL_PAYMENT_PENDING,
+    MANUAL_PAYMENT_REJECTED,
     Application,
     AuditLog,
     ChatMessage,
     ChatSession,
     ConsultantWarning,
     Document,
+    ManualPaymentRequest,
     Notification,
     Payment,
     Profile,
@@ -36,6 +40,7 @@ from app.services import anomaly
 from app.services.audit import log_audit, request_ip
 from app.services.csv_import import import_country_map, import_csv
 from app.services.export import csv_safe
+from app.services.pro_access import grant_pro_access
 from app.services.settings import get_settings, save_settings
 
 router = APIRouter(prefix="/api/admin", tags=["admin"])
@@ -197,6 +202,12 @@ class SettingsPatch(BaseModel):
     ai_provider: str | None = Field(default=None, max_length=40)
     flags: dict[str, bool] | None = None
     limits: dict[str, int] | None = None
+    manual_payments: dict[str, Any] | None = None
+
+
+class ManualPaymentReview(BaseModel):
+    note: str | None = Field(default=None, max_length=500)
+    rejection_reason: str | None = Field(default=None, max_length=500)
 
 
 
@@ -1525,6 +1536,32 @@ def list_announcements(
     }
 
 
+def _manual_payment_dict(row: ManualPaymentRequest, db: Session) -> dict:
+    owner = db.get(User, row.user_id)
+    reviewer = db.get(User, row.reviewed_by) if row.reviewed_by else None
+    return {
+        "id": row.id,
+        "user_id": row.user_id,
+        "user_email": owner.email if owner else None,
+        "user_name": owner.full_name if owner else None,
+        "plan_id": row.plan_id,
+        "expected_amount": row.expected_amount,
+        "currency": row.currency,
+        "payment_method": row.payment_method,
+        "sender_name": row.sender_name,
+        "sender_phone": row.sender_phone,
+        "transaction_reference": row.transaction_reference,
+        "status": row.status,
+        "rejection_reason": row.rejection_reason,
+        "review_note": row.review_note,
+        "submitted_at": row.submitted_at.isoformat() if row.submitted_at else None,
+        "reviewed_at": row.reviewed_at.isoformat() if row.reviewed_at else None,
+        "reviewed_by_email": reviewer.email if reviewer else None,
+        "proof_filename": row.proof_original_name or (row.proof_file_key.rsplit("/", 1)[-1] if row.proof_file_key else None),
+        "proof_url": f"/api/billing/manual-requests/{row.id}/proof",
+    }
+
+
 @router.get("/payments")
 def payments_summary(
     db: Session = Depends(get_db),
@@ -1533,7 +1570,7 @@ def payments_summary(
     today = datetime.now(UTC).date()
     soon = today + timedelta(days=14)
     plan_counts = dict(db.execute(select(User.plan, func.count(User.id)).group_by(User.plan)).all())
-    audit_actions = ["payment.grant", "payment.transfer_approved", "payment.transfer_rejected"]
+    audit_actions = ["payment.grant", "payment.transfer_approved", "payment.transfer_rejected", "manual_payment.approved", "manual_payment.rejected"]
     history = [
         {
             "id": row.id,
@@ -1549,12 +1586,8 @@ def payments_summary(
             .limit(50)
         ).all()
     ]
-    transfer_queue = [
-        entry for entry in history if entry["action"] == "payment.transfer_approved"
-    ]
-    payment_rows = db.scalars(
-        select(Payment).order_by(desc(Payment.created_at)).limit(50)
-    ).all()
+    transfer_queue = [entry for entry in history if entry["action"] == "payment.transfer_approved"]
+    payment_rows = db.scalars(select(Payment).order_by(desc(Payment.created_at)).limit(50)).all()
     payments = [
         {
             "id": row.id,
@@ -1569,14 +1602,11 @@ def payments_summary(
         }
         for row in payment_rows
     ]
+    manual_requests = db.scalars(select(ManualPaymentRequest).order_by(desc(ManualPaymentRequest.submitted_at)).limit(100)).all()
     revenue = [
         {"currency": (currency or "usd"), "count": count, "amount": float(total or 0)}
         for currency, count, total in db.execute(
-            select(
-                Payment.currency,
-                func.count(Payment.id),
-                func.coalesce(func.sum(Payment.amount), 0),
-            )
+            select(Payment.currency, func.count(Payment.id), func.coalesce(func.sum(Payment.amount), 0))
             .where(Payment.status == "succeeded")
             .group_by(Payment.currency)
         ).all()
@@ -1584,20 +1614,13 @@ def payments_summary(
     return {
         "plan_counts": {"free": plan_counts.get("free", 0), "pro": plan_counts.get("pro", 0)},
         "disabled": db.scalar(select(func.count(User.id)).where(User.is_active.is_(False))) or 0,
-        "pro_expiring_soon": db.scalar(
-            select(func.count(User.id)).where(
-                User.plan == "pro", User.plan_expires_at.is_not(None), User.plan_expires_at <= soon
-            )
-        )
-        or 0,
+        "pro_expiring_soon": db.scalar(select(func.count(User.id)).where(User.plan == "pro", User.plan_expires_at.is_not(None), User.plan_expires_at <= soon)) or 0,
         "transfer_queue": transfer_queue,
         "history": history,
         "payments": payments,
+        "manual_requests": [_manual_payment_dict(row, db) for row in manual_requests],
         "revenue": revenue,
-        "note": (
-            "Stripe checkouts and invoices are recorded automatically. "
-            "Manual grants and transfer decisions are also written to the audit trail."
-        ),
+        "note": "Granting a plan updates access and records an audit entry. Manual approvals create a manual payment ledger row and activate Pro. The transfer action records an audit entry only and does not activate Pro.",
     }
 
 
@@ -1612,8 +1635,18 @@ def grant_plan(
     if not user:
         raise HTTPException(status_code=404, detail="User not found", headers={"X-Error-Code": "USER_NOT_FOUND"})
     before = _user_audit_snapshot(user)
-    user.plan = payload.plan
-    user.plan_expires_at = payload.expires_at
+    if payload.plan == "pro":
+        if payload.expires_at is None:
+            # Preserve existing admin behavior: explicit no-expiry grant remains non-expiring.
+            user.plan = "pro"
+            user.plan_expires_at = None
+            result = {"plan_id": "pro_manual"}
+        else:
+            result = grant_pro_access(user, expires_at=payload.expires_at)
+    else:
+        user.plan = "free"
+        user.plan_expires_at = payload.expires_at
+        result = {"plan_id": "free"}
     log_audit(
         db,
         actor=admin,
@@ -1621,7 +1654,11 @@ def grant_plan(
         entity="user",
         entity_id=user.id,
         before=before,
-        after={**_user_audit_snapshot(user), "note": payload.note},
+        after={
+            **_user_audit_snapshot(user),
+            "note": payload.note,
+            "plan_source": result.get("plan_id"),
+        },
         ip=request_ip(request),
     )
     db.commit()
@@ -1632,6 +1669,133 @@ def grant_plan(
     }
 
 
+
+
+@router.post("/payments/manual-requests/{request_id}/approve")
+def approve_manual_payment_request(
+    request_id: int,
+    payload: ManualPaymentReview,
+    request: Request,
+    db: Session = Depends(get_db),
+    admin: User = Depends(require_admin),
+) -> dict:
+    manual_request = db.get(ManualPaymentRequest, request_id)
+    if manual_request is None:
+        raise HTTPException(status_code=404, detail="Manual payment request not found", headers={"X-Error-Code": "MANUAL_REQUEST_NOT_FOUND"})
+    if manual_request.status == MANUAL_PAYMENT_APPROVED:
+        return {"request": _manual_payment_dict(manual_request, db), "already_approved": True}
+    if manual_request.status != MANUAL_PAYMENT_PENDING:
+        raise HTTPException(status_code=409, detail="Only pending requests can be approved.", headers={"X-Error-Code": "MANUAL_REQUEST_NOT_PENDING"})
+
+    owner = db.get(User, manual_request.user_id)
+    if owner is None:
+        raise HTTPException(status_code=404, detail="User not found", headers={"X-Error-Code": "USER_NOT_FOUND"})
+
+    before_user = {"plan": owner.plan, "plan_expires_at": owner.plan_expires_at.isoformat() if owner.plan_expires_at else None}
+    before_request = {"status": manual_request.status, "reviewed_at": manual_request.reviewed_at.isoformat() if manual_request.reviewed_at else None}
+    plan = grant_pro_access(owner, plan_id=manual_request.plan_id, now=datetime.now(UTC))
+
+    manual_request.status = MANUAL_PAYMENT_APPROVED
+    manual_request.reviewed_at = datetime.now(UTC)
+    manual_request.reviewed_by = admin.id
+    manual_request.review_note = (payload.note or "").strip()[:500] or None
+    manual_request.rejection_reason = None
+
+    ledger_ref = f"manual_request:{manual_request.id}"
+    existing_payment = db.scalar(select(Payment).where(Payment.provider == "manual", Payment.provider_ref == ledger_ref))
+    payment = existing_payment
+    if payment is None:
+        payment = Payment(
+            user_id=owner.id,
+            provider="manual",
+            provider_ref=ledger_ref,
+            amount=float(manual_request.expected_amount),
+            currency=manual_request.currency,
+            plan=plan["plan_id"],
+            status="succeeded",
+        )
+        db.add(payment)
+
+    log_audit(
+        db,
+        actor=admin,
+        action="manual_payment.approved",
+        entity="manual_payment_request",
+        entity_id=str(manual_request.id),
+        before=before_request,
+        after={"status": manual_request.status, "plan": owner.plan, "plan_expires_at": owner.plan_expires_at.isoformat() if owner.plan_expires_at else None, "payment_reference": ledger_ref},
+        ip=request_ip(request),
+        commit=False,
+    )
+    log_audit(
+        db,
+        actor=admin,
+        action="payment.grant",
+        entity="user",
+        entity_id=str(owner.id),
+        before=before_user,
+        after={"plan": owner.plan, "plan_expires_at": owner.plan_expires_at.isoformat() if owner.plan_expires_at else None, "source": "manual_payment", "manual_request_id": manual_request.id},
+        ip=request_ip(request),
+        commit=False,
+    )
+    notification = Notification(
+        user_id=owner.id,
+        kind="payment_approved",
+        title="Payment approved",
+        body=f"Your {plan.get('plan_name', 'Pro')} payment was verified. Pro access is now active.",
+        link="/pro-benefits",
+    )
+    db.add(notification)
+    db.commit()
+    db.refresh(manual_request)
+    return {"request": _manual_payment_dict(manual_request, db), "payment_reference": ledger_ref, "user_plan": owner.plan, "plan_expires_at": owner.plan_expires_at.isoformat() if owner.plan_expires_at else None}
+
+
+@router.post("/payments/manual-requests/{request_id}/reject")
+def reject_manual_payment_request(
+    request_id: int,
+    payload: ManualPaymentReview,
+    request: Request,
+    db: Session = Depends(get_db),
+    admin: User = Depends(require_admin),
+) -> dict:
+    manual_request = db.get(ManualPaymentRequest, request_id)
+    if manual_request is None:
+        raise HTTPException(status_code=404, detail="Manual payment request not found", headers={"X-Error-Code": "MANUAL_REQUEST_NOT_FOUND"})
+    if manual_request.status == MANUAL_PAYMENT_REJECTED:
+        return {"request": _manual_payment_dict(manual_request, db), "already_rejected": True}
+    if manual_request.status != MANUAL_PAYMENT_PENDING:
+        raise HTTPException(status_code=409, detail="Only pending requests can be rejected.", headers={"X-Error-Code": "MANUAL_REQUEST_NOT_PENDING"})
+
+    reason = (payload.rejection_reason or payload.note or "").strip()[:500] or "Payment could not be verified."
+    before = {"status": manual_request.status}
+    manual_request.status = MANUAL_PAYMENT_REJECTED
+    manual_request.reviewed_at = datetime.now(UTC)
+    manual_request.reviewed_by = admin.id
+    manual_request.review_note = (payload.note or "").strip()[:500] or None
+    manual_request.rejection_reason = reason
+
+    log_audit(
+        db,
+        actor=admin,
+        action="manual_payment.rejected",
+        entity="manual_payment_request",
+        entity_id=str(manual_request.id),
+        before=before,
+        after={"status": manual_request.status, "rejection_reason": reason},
+        ip=request_ip(request),
+        commit=False,
+    )
+    db.add(Notification(
+        user_id=manual_request.user_id,
+        kind="payment_rejected",
+        title="Payment needs attention",
+        body=reason,
+        link="/billing",
+    ))
+    db.commit()
+    db.refresh(manual_request)
+    return {"request": _manual_payment_dict(manual_request, db)}
 @router.post("/payments/transfer")
 def approve_transfer(
     payload: TransferApproval,

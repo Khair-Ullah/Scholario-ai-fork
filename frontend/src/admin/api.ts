@@ -108,6 +108,28 @@ export type AuditEntry = {
   created_at?: string | null;
 };
 
+export type ManualPaymentRequest = {
+  id: number;
+  user_id: number;
+  user_email?: string | null;
+  user_name?: string | null;
+  plan_id: string;
+  expected_amount: number;
+  currency: string;
+  payment_method: string;
+  sender_name: string;
+  sender_phone: string;
+  transaction_reference?: string | null;
+  status: string;
+  rejection_reason?: string | null;
+  review_note?: string | null;
+  submitted_at?: string | null;
+  reviewed_at?: string | null;
+  reviewed_by_email?: string | null;
+  proof_filename?: string | null;
+  proof_url: string;
+};
+
 export type PaymentsSummary = {
   plan_counts: { free: number; pro: number };
   disabled: number;
@@ -124,6 +146,7 @@ export type PaymentsSummary = {
     status: string;
     created_at: string | null;
   }[];
+  manual_requests?: ManualPaymentRequest[];
   revenue: { currency: string; count: number; amount: number }[];
   note: string;
 };
@@ -371,9 +394,21 @@ export const adminApi = {
       body: JSON.stringify(body),
     }),
 
+  approveManualPayment: (id: number, body: { note?: string }) =>
+    apiFetch<{ request: ManualPaymentRequest }>(`/api/admin/payments/manual-requests/${id}/approve`, {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
+
+  rejectManualPayment: (id: number, body: { note?: string; rejection_reason?: string }) =>
+    apiFetch<{ request: ManualPaymentRequest }>(`/api/admin/payments/manual-requests/${id}/reject`, {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
+
   getSettings: () => apiFetch<PlatformSettings>("/api/admin/settings"),
 
-  updateSettings: (body: Partial<Pick<PlatformSettings, "ai_provider" | "flags" | "limits">>) =>
+  updateSettings: (body: Partial<Pick<PlatformSettings, "ai_provider" | "flags" | "limits">> & { manual_payments?: unknown }) =>
     apiFetch<PlatformSettings>("/api/admin/settings", { method: "PATCH", body: JSON.stringify(body) }),
 
   listAudit: (params: { actor?: string; action?: string; entity?: string; page?: number; page_size?: number }) =>

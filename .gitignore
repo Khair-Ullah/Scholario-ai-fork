@@ -37,3 +37,7 @@ docs/materials/*.pdf
 docs/materials/*.pptx
 docs/Scholario-Architecture.html
 docs/Scholario-Architecture.pdf
+
+# local payment proof uploads
+backend/data/payment_proofs/
+
