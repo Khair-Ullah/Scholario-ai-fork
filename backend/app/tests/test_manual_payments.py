@@ -113,6 +113,11 @@ def test_manual_config_and_submit_flow(client):
     assert len(mine.json()) == 1
     assert mine.json()[0]["id"] == req["id"]
 
+    proof = c.get(f"/api/billing/manual-requests/{req['id']}/proof?inline=1")
+    assert proof.status_code == 200
+    assert "inline" in proof.headers["content-disposition"]
+    assert proof.content.startswith(b"\x89PNG")
+
 
 def test_duplicate_pending_and_reference_blocked(client):
     c, _ = client

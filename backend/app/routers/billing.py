@@ -6,7 +6,7 @@ import time
 from datetime import UTC, datetime, timedelta
 
 import httpx
-from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Request, UploadFile
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select
@@ -348,6 +348,7 @@ def _can_access_manual_proof(user: User, item: ManualPaymentRequest) -> bool:
 @router.get("/manual-requests/{request_id}/proof")
 def manual_payment_proof(
     request_id: int,
+    inline: bool = Query(default=False),
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ):
@@ -355,7 +356,12 @@ def manual_payment_proof(
     if item is None or not _can_access_manual_proof(user, item):
         raise HTTPException(status_code=404, detail="Payment request not found", headers={"X-Error-Code": "MANUAL_REQUEST_NOT_FOUND"})
     path = resolve_proof_path(item.proof_file_key)
-    return FileResponse(path, media_type=item.proof_content_type or "application/octet-stream", filename=item.proof_original_name or path.name)
+    return FileResponse(
+        path,
+        media_type=item.proof_content_type or "application/octet-stream",
+        filename=item.proof_original_name or path.name,
+        content_disposition_type="inline" if inline else "attachment",
+    )
 
 def _manual_request_dict(item: ManualPaymentRequest) -> dict:
     return {
