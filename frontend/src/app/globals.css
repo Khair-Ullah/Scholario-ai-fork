@@ -5746,7 +5746,7 @@ section {
 
 .admin-main { min-width: 0; }
 .admin-topbar { position: sticky; top: 0; z-index: 25; }
-.admin-content { min-width: 0; }
+.admin-content { min-width: 0; overflow-x: auto; overflow-y: visible; -webkit-overflow-scrolling: touch; }
 .admin-table-wrap { width: 100%; max-width: 100%; overflow-x: auto; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior-inline: contain; scrollbar-width: thin; scrollbar-color: #9fb5a8 #f1f5f2; scrollbar-gutter: stable; }
 .admin-table-wrap:focus-visible { outline: 3px solid #d69a57; outline-offset: 2px; }
 @media (min-width: 861px) {
