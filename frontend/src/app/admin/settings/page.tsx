@@ -50,10 +50,11 @@ export default function AdminSettingsPage() {
     return () => { active = false; };
   }, []);
 
-  async function save() {
+  async function save(nextManual = manual) {
     setError("");
     try {
-      await adminApi.updateSettings({ flags, limits, ai_provider: aiProvider, manual_payments: manual } as any);
+      await adminApi.updateSettings({ flags, limits, ai_provider: aiProvider, manual_payments: nextManual } as any);
+      setManual(nextManual);
       setToast("Settings saved.");
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Could not save settings.");
@@ -80,8 +81,19 @@ export default function AdminSettingsPage() {
     }
     setError("");
     const reader = new FileReader();
-    reader.onload = () => setMethod(index, { qr_image: String(reader.result || "") });
+    reader.onload = async () => {
+      const qr = String(reader.result || "");
+      const nextManual = { ...manual, methods: (manual.methods ?? []).map((method, methodIndex) => methodIndex === index ? { ...method, qr_image: qr } : method) };
+      setManual(nextManual);
+      await save(nextManual);
+    };
     reader.readAsDataURL(file);
+  }
+
+  async function removeQr(index: number) {
+    const nextManual = { ...manual, methods: (manual.methods ?? []).map((method, methodIndex) => methodIndex === index ? { ...method, qr_image: "" } : method) };
+    setManual(nextManual);
+    await save(nextManual);
   }
 
   const methods = manual.methods ?? [];
@@ -207,7 +219,7 @@ export default function AdminSettingsPage() {
                     <Upload size={14} /> Upload QR
                     <input type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={(e) => { uploadQr(index, e.target.files?.[0]); e.currentTarget.value = ""; }} />
                   </label>
-                  {method.qr_image && <button type="button" className="admin-btn" onClick={() => setMethod(index, { qr_image: "" })}><X size={14} /> Remove</button>}
+                  {method.qr_image && <button type="button" className="admin-btn" onClick={() => void removeQr(index)}><X size={14} /> Remove</button>}
                 </div>
               </div>
             </article>
