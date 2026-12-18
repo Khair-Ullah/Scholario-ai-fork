@@ -849,9 +849,6 @@ body {
   overflow-x: hidden;
   text-rendering: optimizeLegibility;
 }
-body:has(.admin-shell) {
-  overflow-x: auto;
-}
 
 img {
   max-width: 100%;
@@ -5755,8 +5752,7 @@ section {
 @media (min-width: 861px) {
   .admin-sidebar { height: 100vh; position: sticky; top: 0; align-self: flex-start; overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable; }
 }
-.admin-payments-page { gap: 20px; width: max(100%, 1340px); max-width: none; }
-.admin-payments-page .admin-page-heading, .admin-payments-page .admin-box { min-width: 0; }
+.admin-payments-page { gap: 20px; }
 .admin-payments-page .admin-stat { border-radius: 14px; box-shadow: 0 6px 18px #1e362812; }
 .admin-payments-page .admin-stat > span { border-radius: 9px; }
 .admin-payments-page .admin-stat small { font-size: 11.5px; }
