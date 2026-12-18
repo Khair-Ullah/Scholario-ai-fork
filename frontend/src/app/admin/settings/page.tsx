@@ -89,7 +89,7 @@ export default function AdminSettingsPage() {
   const yearly = manual.plans?.pro_yearly;
 
   return (
-    <div className="admin-page">
+    <div className="admin-page admin-settings-page">
       <PageHeader
         eyebrow="PLATFORM"
         title="Settings"
@@ -99,20 +99,40 @@ export default function AdminSettingsPage() {
       {error && <p className="form-error" role="alert">{error}</p>}
       <Toast text={toast} onHide={() => setToast("")} />
 
-      <section className="admin-box">
-        <h3>AI provider</h3>
-        <label className="admin-label">
-          Active provider
-          <select className="admin-select" value={aiProvider} onChange={(e) => setAiProvider(e.target.value)}>
-            <option value="mock">Mock (no API key)</option>
-            <option value="openai">OpenAI</option>
-            <option value="gemini">Gemini</option>
-          </select>
-        </label>
-      </section>
+      <div className="admin-settings-grid">
+        <section className="admin-box admin-settings-card">
+          <div className="admin-settings-card-head">
+            <h3>AI provider</h3>
+            <p>Choose the provider used by the advisor and review tools.</p>
+          </div>
+          <label className="admin-label">
+            Active provider
+            <select className="admin-select" value={aiProvider} onChange={(e) => setAiProvider(e.target.value)}>
+              <option value="mock">Mock (no API key)</option>
+              <option value="openai">OpenAI</option>
+              <option value="gemini">Gemini</option>
+            </select>
+          </label>
+        </section>
 
-      <section className="admin-box">
-        <h3>Feature flags</h3>
+        <section className="admin-box admin-settings-card">
+          <div className="admin-settings-card-head">
+            <h3>Plan limits</h3>
+            <p>Control what Free and Pro users can access.</p>
+          </div>
+          <div className="admin-limit-grid">
+            <label className="admin-label">Free match results<input type="number" className="admin-input" value={limits.free_results ?? ""} onChange={(e) => setLimits((cur) => ({ ...cur, free_results: Number(e.target.value) }))} /></label>
+            <label className="admin-label">Pro match results<input type="number" className="admin-input" value={limits.pro_results ?? ""} onChange={(e) => setLimits((cur) => ({ ...cur, pro_results: Number(e.target.value) }))} /></label>
+            <label className="admin-label">Free saved documents<input type="number" className="admin-input" value={limits.free_documents ?? ""} onChange={(e) => setLimits((cur) => ({ ...cur, free_documents: Number(e.target.value) }))} /></label>
+          </div>
+        </section>
+      </div>
+
+      <section className="admin-box admin-settings-card">
+        <div className="admin-settings-card-head">
+          <h3>Feature flags</h3>
+          <p>Turn platform features on or off without a deployment.</p>
+        </div>
         <div className="admin-flag-list">
           <FlagRow label="New registrations" hint="Allow students to create accounts." checked={!!flags.registration_enabled} onChange={(v) => setFlags((cur) => ({ ...cur, registration_enabled: v }))} />
           <FlagRow label="AI advisor" hint="Enable AI chat, review and matching tools." checked={!!flags.ai_enabled} onChange={(v) => setFlags((cur) => ({ ...cur, ai_enabled: v }))} />
@@ -122,54 +142,75 @@ export default function AdminSettingsPage() {
         </div>
       </section>
 
-      <section className="admin-box">
-        <h3>Plan limits</h3>
-        <div className="admin-limit-grid">
-          <label className="admin-label">Free match results<input type="number" className="admin-input" value={limits.free_results ?? ""} onChange={(e) => setLimits((cur) => ({ ...cur, free_results: Number(e.target.value) }))} /></label>
-          <label className="admin-label">Pro match results<input type="number" className="admin-input" value={limits.pro_results ?? ""} onChange={(e) => setLimits((cur) => ({ ...cur, pro_results: Number(e.target.value) }))} /></label>
-          <label className="admin-label">Free saved documents<input type="number" className="admin-input" value={limits.free_documents ?? ""} onChange={(e) => setLimits((cur) => ({ ...cur, free_documents: Number(e.target.value) }))} /></label>
+      <section className="admin-box admin-settings-card">
+        <div className="admin-settings-card-head">
+          <h3>Manual payment methods</h3>
+          <p>Configure the receiving details shown to students. Prices are fixed by the trusted backend plan configuration.</p>
         </div>
-      </section>
 
-      <section className="admin-box">
-        <h3>Manual payment methods</h3>
-        <p>Configure the receiving details shown to students for each transfer method. Prices are fixed by the trusted backend plan configuration.</p>
-        <div className="admin-limit-grid">
-          <label className="admin-label">Currency<input className="admin-input" value={manual.currency ?? "PKR"} onChange={(e) => setManual({ ...manual, currency: e.target.value.toUpperCase() })} /></label>
-          <label className="admin-label">Max upload MB<input type="number" className="admin-input" value={manual.max_upload_mb ?? 5} onChange={(e) => setManual({ ...manual, max_upload_mb: Number(e.target.value) })} /></label>
+        <div className="admin-settings-subsection">
+          <span className="admin-settings-subtitle">General</span>
+          <div className="admin-limit-grid">
+            <label className="admin-label">Currency<input className="admin-input" value={manual.currency ?? "PKR"} onChange={(e) => setManual({ ...manual, currency: e.target.value.toUpperCase() })} /></label>
+            <label className="admin-label">Max upload (MB)<input type="number" className="admin-input" value={manual.max_upload_mb ?? 5} onChange={(e) => setManual({ ...manual, max_upload_mb: Number(e.target.value) })} /></label>
+          </div>
+          <label className="admin-label">Student instructions<textarea className="admin-input admin-textarea" value={manual.instructions ?? ""} onChange={(e) => setManual({ ...manual, instructions: e.target.value })} rows={3} /></label>
         </div>
-        <label className="admin-label" style={{ marginTop: 12 }}>Student instructions<textarea className="admin-input" value={manual.instructions ?? ""} onChange={(e) => setManual({ ...manual, instructions: e.target.value })} /></label>
-        <div className="admin-limit-grid" style={{ marginTop: 12 }}>
-          <label className="admin-label">Pro Monthly — PKR 500 / 31 days<input className="admin-input" value={monthly?.amount ?? 500} readOnly /></label>
-          <label className="admin-label">Pro Yearly — PKR 1,000 / 365 days<input className="admin-input" value={yearly?.amount ?? 1000} readOnly /></label>
+
+        <div className="admin-settings-subsection">
+          <span className="admin-settings-subtitle">Plan pricing</span>
+          <div className="admin-limit-grid">
+            <label className="admin-label">Pro Monthly — PKR 500 / 31 days<input className="admin-input" value={monthly?.amount ?? 500} readOnly /></label>
+            <label className="admin-label">Pro Yearly — PKR 1,000 / 365 days<input className="admin-input" value={yearly?.amount ?? 1000} readOnly /></label>
+          </div>
         </div>
-        <div style={{ marginTop: 16, display: "grid", gap: 12 }}>
+
+        <div className="admin-method-list">
           {methods.map((method, index) => (
-            <div key={method.id || index} className="admin-box" style={{ margin: 0 }}>
-              <div style={{ display: "flex", justifyContent: "space-between", gap: 12, alignItems: "center" }}>
-                <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-                  <Image src={method.logo_url || `/images/payment-methods/${method.id}.png`} alt={`${method.label || method.id} logo`} width={78} height={30} unoptimized style={{ objectFit: "contain" }} />
-                  <strong>{method.label || method.id}</strong>
+            <article key={method.id || index} className="admin-method-card">
+              <div className="admin-method-card-head">
+                <div className="admin-method-brand">
+                  <span className="admin-method-logo">
+                    <Image src={method.logo_url || `/images/payment-methods/${method.id}.png`} alt={`${method.label || method.id} logo`} width={96} height={36} unoptimized />
+                  </span>
+                  <div>
+                    <strong>{method.label || method.id}</strong>
+                    <span>{method.enabled ? "Visible to students" : "Hidden from students"}</span>
+                  </div>
                 </div>
-                <label style={{ display: "flex", gap: 8, alignItems: "center" }}><input type="checkbox" checked={!!method.enabled} onChange={(e) => setMethod(index, { enabled: e.target.checked })} /> Enabled</label>
+                <label className="admin-method-toggle">
+                  <input type="checkbox" checked={!!method.enabled} onChange={(e) => setMethod(index, { enabled: e.target.checked })} />
+                  <span>Enabled</span>
+                </label>
               </div>
-              <div className="admin-limit-grid" style={{ marginTop: 10 }}>
-                <label className="admin-label">Label<input className="admin-input" value={method.label ?? ""} onChange={(e) => setMethod(index, { label: e.target.value })} /></label>
+
+              <div className="admin-limit-grid">
+                <label className="admin-label">Display label<input className="admin-input" value={method.label ?? ""} onChange={(e) => setMethod(index, { label: e.target.value })} /></label>
                 <label className="admin-label">Account title<input className="admin-input" value={method.account_title ?? ""} onChange={(e) => setMethod(index, { account_title: e.target.value })} /></label>
                 <label className="admin-label">Account number<input className="admin-input" value={method.account_number ?? ""} onChange={(e) => setMethod(index, { account_number: e.target.value })} /></label>
               </div>
-              <label className="admin-label" style={{ marginTop: 10 }}>Instructions<input className="admin-input" value={method.instructions ?? ""} onChange={(e) => setMethod(index, { instructions: e.target.value })} /></label>
-              <div style={{ display: "flex", alignItems: "center", gap: 10, marginTop: 10, flexWrap: "wrap" }}>
-                <label className="admin-btn" style={{ display: "inline-flex", alignItems: "center", gap: 6, cursor: "pointer" }}>
-                  <Upload size={14} /> Upload QR
-                  <input type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={(e) => uploadQr(index, e.target.files?.[0])} />
-                </label>
-                {method.qr_image && <button type="button" className="admin-btn" onClick={() => setMethod(index, { qr_image: "" })}><X size={14} /> Remove QR</button>}
-                {method.qr_image && (
-                  <Image src={method.qr_image} alt={`${method.label || method.id} QR code`} width={54} height={54} unoptimized style={{ objectFit: "contain", border: "1px solid #dfe8e2", borderRadius: 6 }} />
-                )}
+
+              <label className="admin-label">Instructions<input className="admin-input" value={method.instructions ?? ""} onChange={(e) => setMethod(index, { instructions: e.target.value })} placeholder="Shown to students under this method" /></label>
+
+              <div className="admin-method-qr">
+                <div className="admin-method-qr-copy">
+                  <strong>QR code</strong>
+                  <span>Optional. Students can scan it during transfer.</span>
+                </div>
+                <div className="admin-method-qr-actions">
+                  {method.qr_image ? (
+                    <Image src={method.qr_image} alt={`${method.label || method.id} QR code`} width={72} height={72} unoptimized className="admin-method-qr-preview" />
+                  ) : (
+                    <div className="admin-method-qr-empty">No QR</div>
+                  )}
+                  <label className="admin-btn admin-upload-btn">
+                    <Upload size={14} /> Upload QR
+                    <input type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={(e) => { uploadQr(index, e.target.files?.[0]); e.currentTarget.value = ""; }} />
+                  </label>
+                  {method.qr_image && <button type="button" className="admin-btn" onClick={() => setMethod(index, { qr_image: "" })}><X size={14} /> Remove</button>}
+                </div>
               </div>
-            </div>
+            </article>
           ))}
         </div>
       </section>
@@ -180,10 +221,10 @@ export default function AdminSettingsPage() {
 function FlagRow({ label, hint, checked, onChange }: { label: string; hint: string; checked: boolean; onChange: (value: boolean) => void }) {
   return (
     <label className="admin-flag-row">
-      <div>
+      <span className="admin-flag-copy">
         <strong>{label}</strong>
-        <p>{hint}</p>
-      </div>
+        <small>{hint}</small>
+      </span>
       <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} />
     </label>
   );
